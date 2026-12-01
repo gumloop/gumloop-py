@@ -43,12 +43,13 @@ Cookies only: local storage and IndexedDB stay on your machine, so sites that ke
 Sites that only accept sign-ins from your network or your IP can be reached by linking this computer: your agents' browser connects to them from here. On macOS or Linux, after `gumloop login`:
 
 ```bash
-gumloop browser proxy link      # automatically runs in the background on startup
-gumloop browser proxy status
+gumloop browser proxy link               # automatically runs in the background on startup
+gumloop browser proxy link --foreground  # stays connected from this terminal until Ctrl-C
+gumloop browser proxy status -v
 gumloop browser proxy unlink
 ```
 
-On Linux without a systemd user session, such as a container, `link` can't run it in the background. Run `gumloop browser proxy connect` and keep it open instead.
+On Linux without a systemd user session, such as a container, `link` can't run it in the background. Run `gumloop browser proxy link --foreground` and keep it open instead.
 
 The computer only opens connections to public addresses on ports 80 and 443. Its key stays in the OS keychain. `gumloop logout` unlinks it. A network that inspects TLS traffic can't be used, since sites would show the agent's browser certificate errors.
 

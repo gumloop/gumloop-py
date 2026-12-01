@@ -104,6 +104,7 @@ def service(monkeypatch) -> FakeService:
     monkeypatch.setattr("gumloop.cli.commands.custom_proxy.check_tls_not_inspected", lambda: None)
     monkeypatch.setattr("gumloop.cli.commands.custom_proxy.executable_version", lambda executable: __version__)
     monkeypatch.setattr("gumloop.cli.commands.custom_proxy.socket", FixedHostname())
+    monkeypatch.setattr("gumloop.cli.commands.custom_proxy._CONNECT_WAIT_SECONDS", 0)
     save_credentials(Credentials(api_key="key", user_id="actor"))
     return fake
 
