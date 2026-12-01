@@ -123,7 +123,7 @@ def link(
     ] = False,
     yes: Yes = False,
 ) -> None:
-    """Link this computer and keep it connected in the background, also after a restart."""
+    """Link this computer and keep it connected in the background, or in this terminal with --foreground."""
     cli: CliContext = ctx.obj
     host = backend_host(cli.effective_base_url)
     started = datetime.now(timezone.utc)
