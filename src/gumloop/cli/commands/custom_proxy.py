@@ -260,8 +260,7 @@ def status(
             else ""
         )
         console.print(
-            f"{prefix}: connected for {_duration(connection.since)} "
-            f"(since {_clock_time(connection.since)}){restarted}."
+            f"{prefix}: connected for {_duration(connection.since)} (since {_clock_time(connection.since)}){restarted}."
         )
     elif connection and connection.last_error:
         console.print(f"{prefix}: connecting. Last attempt failed: {escape_markup(connection.last_error)}.")
