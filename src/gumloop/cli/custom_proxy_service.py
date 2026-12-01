@@ -13,6 +13,7 @@ import sys
 import tempfile
 from collections.abc import Callable
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -42,6 +43,15 @@ class NoBackgroundService(GumloopError):
     as a Linux container or SSH session without a systemd user session."""
 
 
+@dataclass(frozen=True)
+class CustomProxyServiceDetails:
+    kind: str
+    path: Path
+    # None when the service isn't installed or its file can't be read.
+    executable_path: Path | None
+    log: str
+
+
 class CustomProxyService(Protocol):
     def install(self, executable_path: Path) -> None:
         """Writes the service and (re)starts it."""
@@ -50,6 +60,8 @@ class CustomProxyService(Protocol):
     def remove(self) -> None: ...
 
     def is_installed(self) -> bool: ...
+
+    def describe(self) -> CustomProxyServiceDetails: ...
 
 
 class LaunchAgentService:
@@ -68,8 +80,12 @@ class LaunchAgentService:
     def plist_path(self) -> Path:
         return self._home / "Library" / "LaunchAgents" / f"{LAUNCH_AGENT_LABEL}.plist"
 
+    @property
+    def log_path(self) -> Path:
+        return self._home / ".gumloop" / "custom-proxy" / "service.log"
+
     def install(self, executable_path: Path) -> None:
-        log_path = self._home / ".gumloop" / "custom-proxy" / "service.log"
+        log_path = self.log_path
         try:
             log_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         except OSError as error:
@@ -97,6 +113,18 @@ class LaunchAgentService:
 
     def is_installed(self) -> bool:
         return self.plist_path.is_file()
+
+    def describe(self) -> CustomProxyServiceDetails:
+        executable_path = None
+        try:
+            arguments = plistlib.loads(self.plist_path.read_bytes()).get("ProgramArguments")
+            if isinstance(arguments, list) and arguments and isinstance(arguments[0], str):
+                executable_path = Path(arguments[0])
+        except (OSError, ValueError, AttributeError):
+            pass
+        return CustomProxyServiceDetails(
+            kind="LaunchAgent", path=self.plist_path, executable_path=executable_path, log=str(self.log_path)
+        )
 
     def _job_target(self) -> str:
         return f"gui/{self._get_uid()}/{LAUNCH_AGENT_LABEL}"
@@ -140,6 +168,23 @@ class SystemdUserService:
     def is_installed(self) -> bool:
         return self.unit_path.is_file()
 
+    def describe(self) -> CustomProxyServiceDetails:
+        executable_path = None
+        try:
+            for line in self.unit_path.read_text(encoding="utf-8").splitlines():
+                if line.startswith("ExecStart="):
+                    executable = _systemd_unquote_first(line.removeprefix("ExecStart="))
+                    executable_path = Path(executable) if executable else None
+                    break
+        except (OSError, UnicodeDecodeError):
+            pass
+        return CustomProxyServiceDetails(
+            kind="systemd user unit",
+            path=self.unit_path,
+            executable_path=executable_path,
+            log=f"journalctl --user -u {SYSTEMD_UNIT}",
+        )
+
     def _systemctl(self, *args: str) -> subprocess.CompletedProcess[str]:
         return self._run_command(["systemctl", "--user", *args])
 
@@ -177,6 +222,24 @@ def executable_version(executable_path: Path, run_command: CommandRunner | None 
 def _systemd_quote(value: str) -> str:
     escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
     return f'"{escaped}"'
+
+
+def _systemd_unquote_first(command: str) -> str | None:
+    """The first argument of a command written with ``_systemd_quote``."""
+    if not command.startswith('"'):
+        return None
+    characters: list[str] = []
+    index = 1
+    while index < len(command):
+        character = command[index]
+        if character == '"':
+            return "".join(characters).replace("%%", "%").replace("$$", "$")
+        if character == "\\" and index + 1 < len(command):
+            index += 1
+            character = command[index]
+        characters.append(character)
+        index += 1
+    return None
 
 
 def _write_private(destination: Path, content: bytes) -> None:

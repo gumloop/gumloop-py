@@ -59,6 +59,14 @@ class CustomProxyConnectionStatus(BaseModel):
     # When this status was recorded: the connect, or the start of the current attempt or failure.
     since: datetime
     last_error: str | None = None
+    # Defaults let `status` read the file from a process still running an older CLI.
+    running_since: datetime | None = None
+    pid: int | None = None
+    cli_version: str | None = None
+    # Connects after this process's first one.
+    reconnects: int = 0
+    last_disconnect_at: datetime | None = None
+    last_disconnect_reason: str | None = None
 
 
 def backend_host(base_url: str) -> str:

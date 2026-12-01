@@ -157,7 +157,8 @@ gumloop sync --once --non-interactive # one-shot sync; requires GUMLOOP_API_KEY 
 
 ```bash
 gumloop browser proxy link          # automatically runs in the background on startup
-gumloop browser proxy status
+gumloop browser proxy link --foreground  # stays connected from this terminal until Ctrl-C
+gumloop browser proxy status [-v] [--json]
 gumloop browser proxy unlink [--yes]
 ```
 
