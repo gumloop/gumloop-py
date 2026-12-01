@@ -593,7 +593,8 @@ def _wait_for_connection(host: str, started: datetime) -> CustomProxyConnectionS
     deadline = time.monotonic() + _CONNECT_WAIT_SECONDS
     while True:
         status = load_connection_status(host)
-        if status is None or status.running_since is None or status.running_since < started:
+        # A process running an older CLI writes no running_since.
+        if status is not None and (status.running_since or status.since) < started:
             status = None
         if (status is not None and status.connected) or time.monotonic() >= deadline:
             return status
