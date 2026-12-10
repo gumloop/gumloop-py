@@ -335,3 +335,12 @@ The runnable [WAV media example](examples/voice_wav.py) sends an explicit WAV so
 ```sh
 python examples/voice_wav.py --agent-id AGENT_ID --session-id SESSION_ID --stream-base-url https://staging.ws.gumloop.com/api/v1 --input ./source.wav --output ./received.wav --seconds 30
 ```
+
+### Databases
+
+`client.databases.query(database_id, sql, params=...)` runs one SQL statement, and `client.databases.insert(database_id, table, columns, rows)` loads many rows in one call. An insert is all or nothing. `AsyncGumloop` exposes the same methods with `await`.
+
+```python
+result = client.databases.query("DATABASE_ID", "SELECT name FROM leads WHERE stage = :stage", params={"stage": "won"})
+client.databases.insert("DATABASE_ID", "leads", ["name", "stage"], [["Acme", "won"], ["Globex", "open"]])
+```
