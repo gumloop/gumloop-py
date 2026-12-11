@@ -85,3 +85,29 @@ def test_wav_example_records_and_cleans_up_without_network(monkeypatch, failure)
         recorder.start.assert_awaited_once()
     else:
         recorder.start.assert_not_awaited()
+
+
+def test_wav_example_cli_allows_omitting_optional_flags(monkeypatch, tmp_path):
+    source = tmp_path / "source.wav"
+    source.write_bytes(b"RIFF")
+    output = tmp_path / "received.wav"
+    captured: list[argparse.Namespace] = []
+
+    async def fake_exchange(args: argparse.Namespace) -> None:
+        captured.append(args)
+
+    example = runpy.run_path(str(Path(__file__).resolve().parents[2] / "examples" / "voice_wav.py"))
+    main = example["main"]
+    main.__globals__["exchange"] = fake_exchange
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["voice_wav.py", "--agent-id", "gumball", "--input", str(source), "--output", str(output)],
+    )
+
+    main()
+
+    assert len(captured) == 1
+    assert captured[0].agent_id == "gumball"
+    assert captured[0].session_id is None
+    assert captured[0].stream_base_url is None

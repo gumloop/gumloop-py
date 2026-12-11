@@ -28,7 +28,7 @@ async def exchange(args: argparse.Namespace) -> None:
             recorder.addTrack(track)
             remote_audio.set()
 
-    # The native Talk peer expects the provider event channel alongside audio.
+    # The WebRTC voice peer expects the provider event channel alongside audio.
     events = peer.createDataChannel("oai-events")
 
     @events.on("message")
@@ -69,11 +69,11 @@ async def exchange(args: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Send a WAV to an enabled agent and record received audio.")
+    parser.add_argument("--agent-id", required=True, help="Agent ID or the `gumball` alias.")
+    parser.add_argument("--session-id", help="Optional existing session ID to continue; omit to create a new session.")
     parser.add_argument(
-        "--agent-id", required=True, help="Concrete agent ID; gumball and analytics aliases are unsupported."
+        "--stream-base-url", help="Optional stream base URL (defaults to https://ws.gumloop.com/api/v1)."
     )
-    parser.add_argument("--session-id", required=True)
-    parser.add_argument("--stream-base-url", required=True)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seconds", type=float, default=30)

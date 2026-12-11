@@ -26,7 +26,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Connected Brain source inspection, sync history, issues, indexed children, and sync requests | `client.brain` | `gumloop brain sources` |
 | Integration trigger catalog, account selection/configuration, and run history | `client.agents` trigger methods | `gumloop agents triggers` |
 | Team and organization membership discovery | `client.teams.list`, `client.organizations.list` | `gumloop teams list`, `gumloop organizations list` |
-| Native WebRTC voice signaling with OAuth | `client.voice.start`, `client.voice.end` | Python SDK only |
+| WebRTC voice sessions | `client.voice.start`, `client.voice.retrieve`, `client.voice.end` | Python SDK only |
 | Managed coding-agent skills | `client.sync` (synchronous only) | `gumloop sync` |
 | Bundled coding-agent instructions | Local CLI installation | `gumloop plugin install` |
 
@@ -34,9 +34,9 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 
 An available client method does not mean every credential type can call it. Endpoint permissions, sharing grants, account policy, plan, and model availability are enforced by the backend.
 
-Session execution, session-file uploads, queues, approvals, decisions, personal wiki, and browser endpoints use OAuth or a personal API key. Team keys are supported only by endpoints that explicitly accept them, and a team key acts as the team: a member's user ID sent with it is a label only and authorizes none of that member's access or personal connector accounts.
+Session execution, voice sessions, session-file uploads, queues, approvals, decisions, personal wiki, and browser endpoints use OAuth or a personal API key. Team keys are supported only by endpoints that explicitly accept them, and a team key acts as the team: a member's user ID sent with it is a label only and authorizes none of that member's access or personal connector accounts.
 
-Native voice signaling requires OAuth; personal and team API keys are unsupported. Personal browser CRUD explicitly uses personal scope independently of the client-wide team selection. Existing browser listing and cookie import retain their own team-selection options.
+Voice sessions accept developer OAuth tokens (`gumloop_api.sessions` or `gumloop_api`) and personal API keys (plain with `user_id`, or scoped with `agents.run`); team API keys are not supported. Personal browser CRUD explicitly uses personal scope independently of the client-wide team selection. Existing browser listing and cookie import retain their own team-selection options.
 
 Personal API keys use `api_key` plus `user_id`. OAuth uses `access_token`. SDK environment fallback reads `GUMLOOP_ACCESS_TOKEN`, `GUMLOOP_USER_ID`, and `GUMLOOP_TEAM_ID`; `GUMLOOP_API_KEY` is a CLI variable. For an alternate backend, set both `base_url` and `stream_base_url` explicitly rather than assuming they share a host.
 
@@ -58,7 +58,7 @@ Text-to-image generation uses an image-capable chat model and image modalities. 
 
 Personal browser CRUD manages stored profiles. Shared administration, site removal, and browser control stay in the platform UI.
 
-`voice.start(agent_id, session_id=..., offer_sdp=..., incognito=False)` and `voice.end(agent_id, voice_session_id)` adapt existing native voice endpoints on the configured streaming host. Supply a concrete agent ID; the `gumball` and `analytics` aliases are unsupported. The caller owns its WebRTC peer, audio tracks, offer/answer exchange, and cleanup. Voice is SDK-only, with no CLI command or new public voice API. Calls can incur charges. The corresponding native prompt-context fix must be deployed before using affected voice sessions.
+`voice.start(agent_id, offer_sdp=..., session_id=None, incognito=False)`, `voice.retrieve(agent_id, voice_session_id)`, and `voice.end(agent_id, voice_session_id)` call the public `/api/v1` voice endpoints on the configured streaming host (`https://ws.gumloop.com/api/v1` by default). Supply a concrete agent ID or the `gumball` alias. Omit `session_id` to start a new chat session, or pass an existing one to continue it. `voice.end` requests shutdown (`status: "ending"`); call `voice.retrieve` to read the session's `status` and `end_reason`. The caller owns its WebRTC peer, audio tracks, offer/answer exchange, and cleanup; audio and `oai-events` data-channel messages travel directly with the voice provider. Voice is SDK-only with no CLI command, and calls consume credits.
 
 Session attachments, Brain source uploads, and generated files are separate storage namespaces. An ID or filename from one does not automatically become a valid input to another. The existing artifact `download` method accepts a version ID and returns filename, media type, size, and a signed download URL. `gumloop artifacts get` prints that metadata without downloading bytes; `gumloop artifacts download` saves the bytes or writes them to stdout with `-o -`. Rename changes a legacy generated file's display name; VFS files cannot be renamed through this API. Delete soft-deletes a legacy generated file and does not delete VFS handles. Version restoration, hosting, and script execution are outside this client surface.
 
