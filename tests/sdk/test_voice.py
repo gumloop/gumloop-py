@@ -189,7 +189,7 @@ def test_voice_preserves_public_error_envelope(asynchronous):
         403,
         json={
             "error": {
-                "code": "gummie_voice_disabled_for_agent",
+                "code": "voice_disabled_for_agent",
                 "message": "Voice is turned off.",
                 "type": "permission_error",
                 "param": None,
@@ -201,7 +201,7 @@ def test_voice_preserves_public_error_envelope(asynchronous):
         404,
         json={
             "error": {
-                "code": "gummie_voice_session_not_found",
+                "code": "voice_session_not_found",
                 "message": "Voice session not found.",
                 "type": "not_found_error",
                 "param": "voice_session_id",
@@ -229,11 +229,11 @@ def test_voice_preserves_public_error_envelope(asynchronous):
             start_err, retrieve_err = raised_start.value, raised_retrieve.value
 
     assert start_err.status_code == 403
-    assert start_err.code == "gummie_voice_disabled_for_agent"
+    assert start_err.code == "voice_disabled_for_agent"
     assert start_err.type == "permission_error"
     assert start_err.details == {"agent_id": "agent"}
     assert retrieve_err.status_code == 404
-    assert retrieve_err.code == "gummie_voice_session_not_found"
+    assert retrieve_err.code == "voice_session_not_found"
     assert retrieve_err.type == "not_found_error"
     assert retrieve_err.param == "voice_session_id"
 
@@ -289,15 +289,15 @@ def test_stream_host_post_preserves_chat_base_path(asynchronous):
 def test_voice_delegates_agent_alias_policy_to_server(asynchronous, operation):
     if operation == "start":
         route = respx.post(f"{STREAM_BASE}/agents/analytics/voice/sessions").respond(
-            403, json={"error": {"code": "gummie_voice_disabled_for_agent", "message": "Voice is turned off."}}
+            403, json={"error": {"code": "voice_disabled_for_agent", "message": "Voice is turned off."}}
         )
     elif operation == "retrieve":
         route = respx.get(f"{STREAM_BASE}/agents/analytics/voice/sessions/voice").respond(
-            403, json={"error": {"code": "gummie_voice_disabled_for_agent", "message": "Voice is turned off."}}
+            403, json={"error": {"code": "voice_disabled_for_agent", "message": "Voice is turned off."}}
         )
     else:
         route = respx.post(f"{STREAM_BASE}/agents/analytics/voice/sessions/voice/end").respond(
-            403, json={"error": {"code": "gummie_voice_disabled_for_agent", "message": "Voice is turned off."}}
+            403, json={"error": {"code": "voice_disabled_for_agent", "message": "Voice is turned off."}}
         )
 
     async def run():
@@ -320,5 +320,5 @@ def test_voice_delegates_agent_alias_policy_to_server(asynchronous, operation):
                     client.voice.retrieve("analytics", "voice")
                 else:
                     client.voice.end("analytics", "voice")
-    assert raised.value.code == "gummie_voice_disabled_for_agent"
+    assert raised.value.code == "voice_disabled_for_agent"
     assert route.call_count == 1
