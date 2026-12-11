@@ -842,9 +842,9 @@ MAX_SDP_OFFER_BYTES = 1024 * 1024
 
 
 class VoiceSessionCreateRequest(_Model):
-    session_id: str = Field(min_length=1, pattern=r"\S", serialization_alias="interaction_id")
+    session_id: str | None = Field(default=None, min_length=1, pattern=r"\S")
     offer_sdp: str = Field(min_length=1, pattern=r"\S")
-    incognito: bool = Field(default=False, serialization_alias="is_incognito")
+    incognito: bool = False
 
     @field_validator("offer_sdp")
     @classmethod
@@ -856,14 +856,23 @@ class VoiceSessionCreateRequest(_Model):
 
 class VoiceSessionStarted(_Model):
     voice_session_id: str
+    session_id: str
     answer_sdp: str
     expires_at: int
     model: str
     voice: str
-    transcript_settle_ms: int
-    user_segment_gap_ms: int
-    assistant_segment_gap_ms: int
-    idle_timeout_ms: int
+    transport: str
+    transcript_settle_ms: int | None = None
+    user_segment_gap_ms: int | None = None
+    assistant_segment_gap_ms: int | None = None
+    idle_timeout_ms: int | None = None
+
+
+class VoiceSession(_Model):
+    voice_session_id: str
+    session_id: str
+    status: str
+    end_reason: str | None = None
 
 
 class VoiceSessionEndResponse(_Model):
