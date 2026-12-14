@@ -353,7 +353,8 @@ class IntegrationTriggerPayload(_Model):
 
 class AgentTriggerCreateRequest(_Model):
     """``schedule`` takes exactly one of ``cron_expression`` or ``run_at`` (ISO 8601);
-    ``webhook`` takes only ``prompt`` and returns ``webhook_url`` once, on create."""
+    ``webhook`` takes only ``prompt`` and returns ``webhook_url`` once, on create.
+    ``condition`` applies only to ``webhook`` and ``integration`` triggers."""
 
     type: Literal["schedule", "webhook", "integration"]
     prompt: str
@@ -362,6 +363,7 @@ class AgentTriggerCreateRequest(_Model):
     run_at: str | None = None
     timezone: str | None = None
     pass_raw_data: bool | None = None
+    condition: str | None = None
     enabled: bool | None = None
     max_failures: int | None = None
     integration: IntegrationTriggerConfig | None = None
@@ -379,7 +381,8 @@ class AgentTriggerCreateRequest(_Model):
 
 class AgentTriggerUpdateRequest(_Model):
     """``name``, ``prompt``, ``enabled`` and ``max_failures`` apply to any trigger; the
-    schedule fields only to ``schedule`` triggers. Replacing an active integration configuration
+    schedule fields only to ``schedule`` triggers; ``condition`` only to ``webhook`` and
+    ``integration`` triggers. Replacing an active integration configuration
     requires an explicit ``enabled`` choice; the server checks its current activation state."""
 
     prompt: str | None = None
@@ -388,6 +391,7 @@ class AgentTriggerUpdateRequest(_Model):
     run_at: str | None = None
     timezone: str | None = None
     pass_raw_data: bool | None = None
+    condition: str | None = None
     enabled: bool | None = None
     max_failures: int | None = None
     integration: IntegrationTriggerConfig | None = None
@@ -403,6 +407,7 @@ class AgentTrigger(_Model):
     run_at: str | None = None
     timezone: str | None = None
     pass_raw_data: bool | None = None
+    condition: str | None = None
     enabled: bool = False
     status: str | None = None
     max_failures: int | None = None
