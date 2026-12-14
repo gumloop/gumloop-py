@@ -28,6 +28,7 @@ from gumloop.resources import AsyncEvaluations
 from gumloop.resources import AsyncMCP
 from gumloop.resources import AsyncModels
 from gumloop.resources import AsyncOrganizations
+from gumloop.resources import AsyncPage
 from gumloop.resources import AsyncSessions
 from gumloop.resources import AsyncSkills
 from gumloop.resources import AsyncTeams
@@ -42,6 +43,7 @@ from gumloop.resources import Decisions
 from gumloop.resources import Evaluations
 from gumloop.resources import Models
 from gumloop.resources import Organizations
+from gumloop.resources import Page
 from gumloop.resources import Sessions
 from gumloop.resources import Skills
 from gumloop.resources import Sync
@@ -126,6 +128,7 @@ class Gumloop:
         self.browser_profiles = BrowserProfiles(self._http)
         self.custom_proxies = CustomProxies(self._http)
         self.databases = Databases(self._http)
+        self.page = Page(self._http)
         self.oauth = OAuth(base_url=self.base_url, timeout=self.timeout)
 
     def close(self) -> None:
@@ -196,6 +199,7 @@ class AsyncGumloop:
         self.browser_profiles = AsyncBrowserProfiles(self._http)
         self.custom_proxies = AsyncCustomProxies(self._http)
         self.databases = AsyncDatabases(self._http)
+        self.page = AsyncPage(self._http)
         self.oauth = OAuth(base_url=self.base_url, timeout=self.timeout)
 
     async def __aenter__(self) -> AsyncGumloop:

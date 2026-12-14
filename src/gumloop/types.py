@@ -2038,3 +2038,10 @@ class DatabaseQueryResponse(_Model):
 
 class DatabaseInsertResponse(_Model):
     rows_inserted: int
+
+
+class PageWriteResponse(_Model):
+    """``rows_inserted`` for a saved insert, ``rows_changed`` for a saved update or delete."""
+
+    rows_inserted: int | None = None
+    rows_changed: int | None = None
