@@ -2022,3 +2022,26 @@ class ArtifactDeletedResponse(_Model):
 
 class ArtifactNameResponse(_Model):
     name: str | None = None
+
+
+DatabaseValue = str | int | float | bool | None
+
+
+class DatabaseQueryResponse(_Model):
+    """The column names once, then each row as a list. ``truncated`` is true when
+    the result hit the row limit and later rows were left out."""
+
+    columns: list[str] = Field(default_factory=list)
+    rows: list[list[DatabaseValue]] = Field(default_factory=list)
+    truncated: bool = False
+
+
+class DatabaseInsertResponse(_Model):
+    rows_inserted: int
+
+
+class SavedQueryWriteResponse(_Model):
+    """``rows_inserted`` for a saved insert, ``rows_changed`` for a saved update or delete."""
+
+    rows_inserted: int | None = None
+    rows_changed: int | None = None

@@ -335,3 +335,19 @@ The runnable [WAV media example](examples/voice_wav.py) sends an explicit WAV so
 ```sh
 python examples/voice_wav.py --agent-id gumball --input ./source.wav --output ./received.wav --seconds 30
 ```
+
+### Databases
+
+`client.databases.query(database_id, sql, params=...)` runs one SQL statement, and `client.databases.insert(database_id, table, columns, rows)` loads many rows in one call. An insert is all or nothing. `AsyncGumloop` exposes the same methods with `await`.
+
+```python
+result = client.databases.query("DATABASE_ID", "SELECT name FROM leads WHERE stage = :stage", params={"stage": "won"})
+client.databases.insert("DATABASE_ID", "leads", ["name", "stage"], [["Acme", "won"], ["Globex", "open"]])
+```
+
+A page's own scripts run the queries saved with the page instead: `client.saved_queries.query(name, params=...)` for a saved read, `client.saved_queries.write(name, params=...)` for a saved insert, update or delete. They run for the person viewing the page.
+
+```python
+leads = client.saved_queries.query("find_lead", {"stage": "won"})
+client.saved_queries.write("add_lead", {"name": "Acme"})
+```

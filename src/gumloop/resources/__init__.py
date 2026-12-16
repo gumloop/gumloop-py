@@ -14,6 +14,8 @@ from gumloop.resources.chat import AsyncChat
 from gumloop.resources.chat import Chat
 from gumloop.resources.custom_proxies import AsyncCustomProxies
 from gumloop.resources.custom_proxies import CustomProxies
+from gumloop.resources.databases import AsyncDatabases
+from gumloop.resources.databases import Databases
 from gumloop.resources.decisions import AsyncDecisions
 from gumloop.resources.decisions import Decisions
 from gumloop.resources.evaluations import AsyncEvaluations
@@ -22,6 +24,8 @@ from gumloop.resources.mcp import MCP
 from gumloop.resources.mcp import AsyncMCP
 from gumloop.resources.organizations import AsyncOrganizations
 from gumloop.resources.organizations import Organizations
+from gumloop.resources.saved_queries import AsyncSavedQueries
+from gumloop.resources.saved_queries import SavedQueries
 from gumloop.resources.sessions import AsyncSessions
 from gumloop.resources.sessions import Sessions
 from gumloop.resources.skills import AsyncSkills
@@ -44,11 +48,13 @@ __all__ = [
     "AsyncBrowserProfiles",
     "AsyncChat",
     "AsyncCustomProxies",
+    "AsyncDatabases",
     "AsyncDecisions",
     "AsyncEvaluations",
     "AsyncMCP",
     "AsyncModels",
     "AsyncOrganizations",
+    "AsyncSavedQueries",
     "AsyncSessions",
     "AsyncSkills",
     "AsyncTeams",
@@ -56,10 +62,12 @@ __all__ = [
     "BrowserProfiles",
     "Chat",
     "CustomProxies",
+    "Databases",
     "Decisions",
     "Evaluations",
     "Models",
     "Organizations",
+    "SavedQueries",
     "Sessions",
     "Skills",
     "Sync",
