@@ -184,9 +184,9 @@ def test_error_mapping_auth_and_not_allowed(gumcp_env: None) -> None:
 
 
 def test_unsupported_result_type_gets_a_fixed_message_without_the_client_error_text(gumcp_env: None) -> None:
-    tool_error = type("ToolError", (Exception,), {})
+    unsupported = type("UnsupportedToolResultError", (Exception,), {})
     mock_client = MagicMock()
-    mock_client.call_tool = AsyncMock(side_effect=tool_error("Tool call failed: Unsupported content type: video"))
+    mock_client.call_tool = AsyncMock(side_effect=unsupported("Tool call failed: Unsupported content type: video"))
     mock_client.close = AsyncMock()
 
     with patch("gumloop._gumcp_transport._import_async_client", return_value=lambda **_: mock_client):
@@ -203,6 +203,21 @@ def test_unsupported_result_type_gets_a_fixed_message_without_the_client_error_t
         "type": "api_error",
         "details": {"server_id": "github", "tool_name": "get_file_contents"},
     }
+
+
+def test_the_unsupported_type_text_alone_does_not_change_an_unclassified_failure(gumcp_env: None) -> None:
+    mock_client = MagicMock()
+    mock_client.call_tool = AsyncMock(side_effect=RuntimeError("Unsupported content type: video"))
+    mock_client.close = AsyncMock()
+
+    with patch("gumloop._gumcp_transport._import_async_client", return_value=lambda **_: mock_client):
+        client = Gumloop(access_token="http-token")
+        result = client.mcp.execute("github", "get_file_contents", {}).results[0]
+        client.close()
+
+    assert result.error is not None
+    assert result.error["code"] == "tool_execution_failed"
+    assert result.error["message"] == "Tool execution failed."
 
 
 def test_tool_result_error_preserves_upstream_message(gumcp_env: None) -> None:

@@ -176,7 +176,7 @@ def _map_exception(exc: BaseException, *, ref: str, server_id: str, tool_name: s
             details={"server_id": server_id, "tool_name": tool_name},
         )
 
-    if "unsupported content type" in lower:
+    if exc_name == "UnsupportedToolResultError":
         return _error_result(
             ref=ref,
             server_id=server_id,
