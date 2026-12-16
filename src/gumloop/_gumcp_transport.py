@@ -31,7 +31,6 @@ logger = logging.getLogger(__name__)
 
 _MAX_BATCH = 5
 _HTTP_STATUS_RE = re.compile(r"HTTP\s+(\d{3})")
-_MAX_FAILURE_REASON_CHARS = 500
 _LIVENESS_POLL_SECONDS = 1.0
 
 
@@ -177,6 +176,20 @@ def _map_exception(exc: BaseException, *, ref: str, server_id: str, tool_name: s
             details={"server_id": server_id, "tool_name": tool_name},
         )
 
+    if "unsupported content type" in lower:
+        return _error_result(
+            ref=ref,
+            server_id=server_id,
+            tool_name=tool_name,
+            status="error",
+            code="mcp_result_unsupported",
+            message=(
+                f"{tool_name} on {server_id} returned a result type that isn't supported yet. Retrying will not help."
+            ),
+            error_type="api_error",
+            details={"server_id": server_id, "tool_name": tool_name},
+        )
+
     if (
         "not permitted" in lower
         or "not allowed" in lower
@@ -241,14 +254,13 @@ def _map_exception(exc: BaseException, *, ref: str, server_id: str, tool_name: s
             details={"server_id": server_id},
         )
 
-    reason = message.strip()[:_MAX_FAILURE_REASON_CHARS]
     return _error_result(
         ref=ref,
         server_id=server_id,
         tool_name=tool_name,
         status="error",
         code="tool_execution_failed",
-        message=f"Tool execution failed: {reason}" if reason else "Tool execution failed.",
+        message="Tool execution failed.",
         error_type="api_error",
         details={"server_id": server_id},
     )
