@@ -180,6 +180,34 @@ def test_error_mapping_auth_and_not_allowed(gumcp_env: None) -> None:
     assert http_err.error is not None and http_err.error["code"] == "mcp_server_http_error"
     assert conn.error is not None and conn.error["code"] == "mcp_server_connection_failed"
     assert other.error is not None and other.error["code"] == "tool_execution_failed"
+    assert other.error["message"] == "Tool execution failed: mystery failure"
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        (
+            RuntimeError("Failed to call tool: Unsupported content type: video"),
+            "Tool execution failed: Failed to call tool: Unsupported content type: video",
+        ),
+        (RuntimeError(""), "Tool execution failed."),
+        (RuntimeError("x" * 600), "Tool execution failed: " + "x" * 500),
+    ],
+    ids=["reason", "no_reason", "long_reason"],
+)
+def test_unclassified_failure_reports_its_reason(gumcp_env: None, failure: Exception, message: str) -> None:
+    mock_client = MagicMock()
+    mock_client.call_tool = AsyncMock(side_effect=failure)
+    mock_client.close = AsyncMock()
+
+    with patch("gumloop._gumcp_transport._import_async_client", return_value=lambda **_: mock_client):
+        client = Gumloop(access_token="http-token")
+        result = client.mcp.execute("github", "get_file_contents", {}).results[0]
+        client.close()
+
+    assert result.error is not None
+    assert result.error["code"] == "tool_execution_failed"
+    assert result.error["message"] == message
 
 
 def test_tool_result_error_preserves_upstream_message(gumcp_env: None) -> None:
