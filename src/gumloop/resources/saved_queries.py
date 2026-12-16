@@ -7,18 +7,18 @@ from gumloop._http import AsyncHttpClient
 from gumloop._http import HttpClient
 from gumloop.types import DatabaseQueryResponse
 from gumloop.types import DatabaseValue
-from gumloop.types import PageWriteResponse
+from gumloop.types import SavedQueryWriteResponse
 
 
 def _path(kind: str, name: str) -> str:
-    return f"page/{kind}/{quote(name, safe='')}"
+    return f"saved_queries/{quote(name, safe='')}/{kind}"
 
 
 def _body(params: Mapping[str, DatabaseValue] | None) -> dict[str, object]:
     return {"params": dict(params or {})}
 
 
-class Page:
+class SavedQueries:
     """The saved queries of the page whose script is running. Only a page's own scripts can call them."""
 
     def __init__(self, client: HttpClient) -> None:
@@ -30,14 +30,14 @@ class Page:
             self._client.post(_path("query", name), json=_body(params), scoped=False)
         )
 
-    def write(self, name: str, params: Mapping[str, DatabaseValue] | None = None) -> PageWriteResponse:
+    def write(self, name: str, params: Mapping[str, DatabaseValue] | None = None) -> SavedQueryWriteResponse:
         """Run the page's saved insert, update or delete ``name``. ``params`` fill its ``:name`` placeholders."""
-        return PageWriteResponse.model_validate(
+        return SavedQueryWriteResponse.model_validate(
             self._client.post(_path("write", name), json=_body(params), scoped=False)
         )
 
 
-class AsyncPage:
+class AsyncSavedQueries:
     """The saved queries of the page whose script is running. Only a page's own scripts can call them."""
 
     def __init__(self, client: AsyncHttpClient) -> None:
@@ -49,8 +49,8 @@ class AsyncPage:
             await self._client.post(_path("query", name), json=_body(params), scoped=False)
         )
 
-    async def write(self, name: str, params: Mapping[str, DatabaseValue] | None = None) -> PageWriteResponse:
+    async def write(self, name: str, params: Mapping[str, DatabaseValue] | None = None) -> SavedQueryWriteResponse:
         """Run the page's saved insert, update or delete ``name``. ``params`` fill its ``:name`` placeholders."""
-        return PageWriteResponse.model_validate(
+        return SavedQueryWriteResponse.model_validate(
             await self._client.post(_path("write", name), json=_body(params), scoped=False)
         )

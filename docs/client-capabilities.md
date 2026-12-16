@@ -28,7 +28,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Team and organization membership discovery | `client.teams.list`, `client.organizations.list` | `gumloop teams list`, `gumloop organizations list` |
 | WebRTC voice sessions | `client.voice.start`, `client.voice.retrieve`, `client.voice.end` | Python SDK only |
 | Database queries and bulk inserts | `client.databases.query`, `client.databases.insert` | Python SDK only |
-| A page's saved queries, from that page's scripts | `client.page.query`, `client.page.write` | Python SDK only |
+| A page's saved queries, from that page's scripts | `client.saved_queries.query`, `client.saved_queries.write` | Python SDK only |
 | Managed coding-agent skills | `client.sync` (synchronous only) | `gumloop sync` |
 | Bundled coding-agent instructions | Local CLI installation | `gumloop plugin install` |
 

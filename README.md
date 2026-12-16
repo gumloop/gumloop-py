@@ -345,9 +345,9 @@ result = client.databases.query("DATABASE_ID", "SELECT name FROM leads WHERE sta
 client.databases.insert("DATABASE_ID", "leads", ["name", "stage"], [["Acme", "won"], ["Globex", "open"]])
 ```
 
-A page's own scripts run the queries saved with the page instead: `client.page.query(name, params=...)` for a saved read, `client.page.write(name, params=...)` for a saved insert, update or delete. They run for the person viewing the page.
+A page's own scripts run the queries saved with the page instead: `client.saved_queries.query(name, params=...)` for a saved read, `client.saved_queries.write(name, params=...)` for a saved insert, update or delete. They run for the person viewing the page.
 
 ```python
-leads = client.page.query("find_lead", {"stage": "won"})
-client.page.write("add_lead", {"name": "Acme"})
+leads = client.saved_queries.query("find_lead", {"stage": "won"})
+client.saved_queries.write("add_lead", {"name": "Acme"})
 ```

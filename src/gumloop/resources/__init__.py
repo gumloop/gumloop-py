@@ -24,8 +24,8 @@ from gumloop.resources.mcp import MCP
 from gumloop.resources.mcp import AsyncMCP
 from gumloop.resources.organizations import AsyncOrganizations
 from gumloop.resources.organizations import Organizations
-from gumloop.resources.page import AsyncPage
-from gumloop.resources.page import Page
+from gumloop.resources.saved_queries import AsyncSavedQueries
+from gumloop.resources.saved_queries import SavedQueries
 from gumloop.resources.sessions import AsyncSessions
 from gumloop.resources.sessions import Sessions
 from gumloop.resources.skills import AsyncSkills
@@ -54,7 +54,7 @@ __all__ = [
     "AsyncMCP",
     "AsyncModels",
     "AsyncOrganizations",
-    "AsyncPage",
+    "AsyncSavedQueries",
     "AsyncSessions",
     "AsyncSkills",
     "AsyncTeams",
@@ -67,7 +67,7 @@ __all__ = [
     "Evaluations",
     "Models",
     "Organizations",
-    "Page",
+    "SavedQueries",
     "Sessions",
     "Skills",
     "Sync",
