@@ -180,6 +180,44 @@ def test_error_mapping_auth_and_not_allowed(gumcp_env: None) -> None:
     assert http_err.error is not None and http_err.error["code"] == "mcp_server_http_error"
     assert conn.error is not None and conn.error["code"] == "mcp_server_connection_failed"
     assert other.error is not None and other.error["code"] == "tool_execution_failed"
+    assert other.error["message"] == "Tool execution failed."
+
+
+def test_unsupported_result_type_gets_a_fixed_message_without_the_client_error_text(gumcp_env: None) -> None:
+    unsupported = type("UnsupportedToolResultError", (Exception,), {})
+    mock_client = MagicMock()
+    mock_client.call_tool = AsyncMock(side_effect=unsupported("Tool call failed: Unsupported content type: video"))
+    mock_client.close = AsyncMock()
+
+    with patch("gumloop._gumcp_transport._import_async_client", return_value=lambda **_: mock_client):
+        client = Gumloop(access_token="http-token")
+        result = client.mcp.execute("github", "get_file_contents", {}).results[0]
+        client.close()
+
+    assert result.status == "error"
+    assert result.error == {
+        "code": "mcp_result_unsupported",
+        "message": (
+            "get_file_contents on github returned a result type that isn't supported yet. Retrying will not help."
+        ),
+        "type": "api_error",
+        "details": {"server_id": "github", "tool_name": "get_file_contents"},
+    }
+
+
+def test_the_unsupported_type_text_alone_does_not_change_an_unclassified_failure(gumcp_env: None) -> None:
+    mock_client = MagicMock()
+    mock_client.call_tool = AsyncMock(side_effect=RuntimeError("Unsupported content type: video"))
+    mock_client.close = AsyncMock()
+
+    with patch("gumloop._gumcp_transport._import_async_client", return_value=lambda **_: mock_client):
+        client = Gumloop(access_token="http-token")
+        result = client.mcp.execute("github", "get_file_contents", {}).results[0]
+        client.close()
+
+    assert result.error is not None
+    assert result.error["code"] == "tool_execution_failed"
+    assert result.error["message"] == "Tool execution failed."
 
 
 def test_tool_result_error_preserves_upstream_message(gumcp_env: None) -> None:

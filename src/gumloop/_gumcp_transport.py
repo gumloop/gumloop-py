@@ -176,6 +176,20 @@ def _map_exception(exc: BaseException, *, ref: str, server_id: str, tool_name: s
             details={"server_id": server_id, "tool_name": tool_name},
         )
 
+    if exc_name == "UnsupportedToolResultError":
+        return _error_result(
+            ref=ref,
+            server_id=server_id,
+            tool_name=tool_name,
+            status="error",
+            code="mcp_result_unsupported",
+            message=(
+                f"{tool_name} on {server_id} returned a result type that isn't supported yet. Retrying will not help."
+            ),
+            error_type="api_error",
+            details={"server_id": server_id, "tool_name": tool_name},
+        )
+
     if (
         "not permitted" in lower
         or "not allowed" in lower
