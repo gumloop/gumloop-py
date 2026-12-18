@@ -345,7 +345,7 @@ result = client.databases.query("DATABASE_ID", "SELECT name FROM leads WHERE sta
 client.databases.insert("DATABASE_ID", "leads", ["name", "stage"], [["Acme", "won"], ["Globex", "open"]])
 ```
 
-A page's own scripts run the queries saved with the page instead: `client.saved_queries.query(name, params=...)` for a saved read, `client.saved_queries.write(name, params=...)` for a saved insert, update or delete. They run for the person viewing the page.
+An artifact's own scripts run the queries saved with the artifact instead: `client.saved_queries.query(name, params=...)` for a saved read, `client.saved_queries.write(name, params=...)` for a saved insert, update or delete. They run for the person viewing the artifact.
 
 ```python
 leads = client.saved_queries.query("find_lead", {"stage": "won"})
