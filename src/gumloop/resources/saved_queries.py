@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from gumloop._http import AsyncHttpClient
 from gumloop._http import HttpClient
+from gumloop.types import DatabaseFilesResponse
 from gumloop.types import DatabaseQueryResponse
 from gumloop.types import DatabaseValue
 from gumloop.types import SavedQueryWriteResponse
@@ -46,6 +47,13 @@ class SavedQueries:
             self._client.post(_path("write", name), json=_write_body(params), scoped=False)
         )
 
+    def files(self, name: str, file_ids: Sequence[str]) -> DatabaseFilesResponse:
+        """Links to files ``file_ids`` of the database the saved query ``name`` uses, up to 500 a call.
+        Any of that database's files, not only those the query returns."""
+        return DatabaseFilesResponse.model_validate(
+            self._client.post(_path("files", name), json={"file_ids": list(file_ids)}, scoped=False)
+        )
+
 
 class AsyncSavedQueries:
     """The saved queries of the artifact whose script is running. Only an artifact's own scripts can call them."""
@@ -64,4 +72,11 @@ class AsyncSavedQueries:
         For an insert, a list of ``params`` adds a row for each, up to 1,000 a call, and adds all of them or none."""
         return SavedQueryWriteResponse.model_validate(
             await self._client.post(_path("write", name), json=_write_body(params), scoped=False)
+        )
+
+    async def files(self, name: str, file_ids: Sequence[str]) -> DatabaseFilesResponse:
+        """Links to files ``file_ids`` of the database the saved query ``name`` uses, up to 500 a call.
+        Any of that database's files, not only those the query returns."""
+        return DatabaseFilesResponse.model_validate(
+            await self._client.post(_path("files", name), json={"file_ids": list(file_ids)}, scoped=False)
         )

@@ -169,6 +169,18 @@ class HttpClient:
             extra_headers=extra_headers,
         )
 
+    def post_content(
+        self, path: str, *, content: bytes, params: Mapping[str, Any] | None = None, scoped: bool = True
+    ) -> Any:
+        return self._request(
+            "POST",
+            path,
+            content=content,
+            params=_omit_none_params(params),
+            scoped=scoped,
+            extra_headers={"Content-Type": "application/octet-stream"},
+        )
+
     def patch(
         self,
         path: str,
@@ -390,6 +402,18 @@ class AsyncHttpClient:
             data=_omit_none_params(data),
             files=files,
             extra_headers=extra_headers,
+        )
+
+    async def post_content(
+        self, path: str, *, content: bytes, params: Mapping[str, Any] | None = None, scoped: bool = True
+    ) -> Any:
+        return await self._request(
+            "POST",
+            path,
+            content=content,
+            params=_omit_none_params(params),
+            scoped=scoped,
+            extra_headers={"Content-Type": "application/octet-stream"},
         )
 
     async def patch(

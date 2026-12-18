@@ -46,6 +46,29 @@ def test_a_name_cannot_change_the_path(client: Gumloop) -> None:
 
 
 @respx.mock
+def test_files_looks_up_ids_through_the_saved_query(client: Gumloop) -> None:
+    route = respx.post(f"{API_BASE}/saved_queries/find_lead/files").respond(
+        200,
+        json={
+            "files": [
+                {
+                    "file_id": "file_1",
+                    "name": "contract.pdf",
+                    "content_type": None,
+                    "size_bytes": 4,
+                    "url": "https://storage.googleapis.com/signed/contract.pdf",
+                }
+            ]
+        },
+    )
+
+    result = client.saved_queries.files("find_lead", ["file_1", "file_gone"])
+
+    assert request_json(route.calls[0].request) == {"file_ids": ["file_1", "file_gone"]}
+    assert [(file.file_id, file.content_type) for file in result.files] == [("file_1", None)]
+
+
+@respx.mock
 def test_async_client_writes(async_client: AsyncGumloop) -> None:
     route = respx.post(f"{API_BASE}/saved_queries/add_lead/write").respond(200, json={"rows_inserted": 1})
 
