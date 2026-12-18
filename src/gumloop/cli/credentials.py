@@ -3,6 +3,10 @@ raises if the OS keychain is unavailable."""
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
+import json
+import sys
 from dataclasses import dataclass
 from dataclasses import fields
 
@@ -14,6 +18,11 @@ from gumloop import GumloopError
 
 KEYRING_SERVICE = "gumloop-cli"
 DEFAULT_PROFILE = "default"
+_BUNDLE_SUFFIX = "credentials"
+_ERR_SEC_SUCCESS = 0
+_ERR_SEC_USER_CANCELED = -128
+_ERR_SEC_ITEM_NOT_FOUND = -25300
+_CF_STRING_ENCODING_UTF8 = 0x08000100
 
 
 @dataclass
@@ -47,8 +56,176 @@ class Credentials:
 _FIELDS: tuple[str, ...] = tuple(f.name for f in fields(Credentials))
 
 
-def _account(profile: str, field: str) -> str:
+def _bundle_account(profile: str) -> str:
+    return f"{profile}:{_BUNDLE_SUFFIX}"
+
+
+def _legacy_account(profile: str, field: str) -> str:
     return f"{profile}:{field}"
+
+
+def _serialize_credentials(creds: Credentials) -> str | None:
+    payload = {field: value for field in _FIELDS if (value := getattr(creds, field))}
+    if not payload:
+        return None
+    return json.dumps(payload, separators=(",", ":"))
+
+
+def _deserialize_credentials(raw: str) -> Credentials:
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return Credentials()
+    if not isinstance(data, dict):
+        return Credentials()
+    values: dict[str, str | None] = {}
+    for field in _FIELDS:
+        value = data.get(field)
+        values[field] = value if isinstance(value, str) and value else None
+    return Credentials(**values)
+
+
+def _is_macos_keyring(backend: object) -> bool:
+    if sys.platform != "darwin":
+        return False
+    try:
+        import keyring.backends.macOS
+    except Exception:
+        return False
+    return isinstance(backend, keyring.backends.macOS.Keyring)
+
+
+def _update_macos_keychain_item(service: str, account: str, value: str) -> bool:
+    """Update an existing macOS Keychain item in place; returns False when the item does not exist yet."""
+    security_path = ctypes.util.find_library("Security")
+    cf_path = ctypes.util.find_library("CoreFoundation")
+    if not security_path or not cf_path:
+        return False
+
+    security = ctypes.CDLL(security_path)
+    cf = ctypes.CDLL(cf_path)
+
+    cf_string_create = cf.CFStringCreateWithCString
+    cf_string_create.restype = ctypes.c_void_p
+    cf_string_create.argtypes = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32)
+
+    cf_data_create = cf.CFDataCreate
+    cf_data_create.restype = ctypes.c_void_p
+    cf_data_create.argtypes = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long)
+
+    cf_dict_create = cf.CFDictionaryCreate
+    cf_dict_create.restype = ctypes.c_void_p
+    cf_dict_create.argtypes = (
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_long,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    )
+
+    cf_release = cf.CFRelease
+    cf_release.restype = None
+    cf_release.argtypes = (ctypes.c_void_p,)
+
+    sec_item_update = security.SecItemUpdate
+    sec_item_update.restype = ctypes.c_int32
+    sec_item_update.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
+
+    def sec_key(name: str) -> ctypes.c_void_p:
+        return ctypes.c_void_p.in_dll(security, name)
+
+    owned: list[int] = []
+    try:
+        service_cf = cf_string_create(None, service.encode("utf-8"), _CF_STRING_ENCODING_UTF8)
+        if service_cf:
+            owned.append(service_cf)
+        account_cf = cf_string_create(None, account.encode("utf-8"), _CF_STRING_ENCODING_UTF8)
+        if account_cf:
+            owned.append(account_cf)
+        encoded = value.encode("utf-8")
+        data_cf = cf_data_create(None, encoded, len(encoded))
+        if data_cf:
+            owned.append(data_cf)
+        if not (service_cf and account_cf and data_cf):
+            return False
+
+        query_keys = (ctypes.c_void_p * 3)(
+            sec_key("kSecClass"),
+            sec_key("kSecAttrService"),
+            sec_key("kSecAttrAccount"),
+        )
+        query_vals = (ctypes.c_void_p * 3)(
+            sec_key("kSecClassGenericPassword"),
+            ctypes.c_void_p(service_cf),
+            ctypes.c_void_p(account_cf),
+        )
+        query_dict = cf_dict_create(
+            None,
+            query_keys,
+            query_vals,
+            3,
+            cf.kCFTypeDictionaryKeyCallBacks,
+            cf.kCFTypeDictionaryValueCallBacks,
+        )
+        if query_dict:
+            owned.append(query_dict)
+
+        attr_keys = (ctypes.c_void_p * 1)(sec_key("kSecValueData"))
+        attr_vals = (ctypes.c_void_p * 1)(ctypes.c_void_p(data_cf))
+        attr_dict = cf_dict_create(
+            None,
+            attr_keys,
+            attr_vals,
+            1,
+            cf.kCFTypeDictionaryKeyCallBacks,
+            cf.kCFTypeDictionaryValueCallBacks,
+        )
+        if attr_dict:
+            owned.append(attr_dict)
+        if not (query_dict and attr_dict):
+            return False
+
+        status = int(sec_item_update(query_dict, attr_dict))
+    finally:
+        for ref in reversed(owned):
+            cf_release(ref)
+
+    if status == _ERR_SEC_SUCCESS:
+        return True
+    if status == _ERR_SEC_ITEM_NOT_FOUND:
+        return False
+    if status == _ERR_SEC_USER_CANCELED:
+        raise keyring.errors.KeyringLocked(f"Can't store password on keychain: ({status}, 'Keychain Access Denied')")
+    raise keyring.errors.PasswordSetError(f"Can't store password on keychain: ({status}, 'SecItemUpdate failed')")
+
+
+def _set_entry(account: str, value: str) -> None:
+    # keyring's macOS backend deletes and re-adds on set_password, resetting item ACLs on every token refresh.
+    if _is_macos_keyring(keyring.get_keyring()) and _update_macos_keychain_item(KEYRING_SERVICE, account, value):
+        return
+    keyring.set_password(KEYRING_SERVICE, account, value)
+
+
+def _delete_entry(account: str) -> None:
+    try:
+        keyring.delete_password(KEYRING_SERVICE, account)
+    except keyring.errors.PasswordDeleteError:
+        pass
+
+
+def _delete_legacy_entries(profile: str) -> None:
+    for field in _FIELDS:
+        _delete_entry(_legacy_account(profile, field))
+
+
+def _load_legacy_credentials(profile: str) -> Credentials | None:
+    values: dict[str, str | None] = {
+        field: keyring.get_password(KEYRING_SERVICE, _legacy_account(profile, field)) for field in _FIELDS
+    }
+    if not any(values.values()):
+        return None
+    return Credentials(**values)
 
 
 def keyring_backend_name() -> str:
@@ -82,33 +259,36 @@ def load_credentials(profile: str = DEFAULT_PROFILE) -> Credentials:
     the env-var-only path and ``gumloop --help`` still work on bare boxes."""
     if not is_keyring_available():
         return Credentials()
-    values: dict[str, str | None] = {
-        field: keyring.get_password(KEYRING_SERVICE, _account(profile, field)) for field in _FIELDS
-    }
-    return Credentials(**values)
+    raw = keyring.get_password(KEYRING_SERVICE, _bundle_account(profile))
+    if raw is not None:
+        return _deserialize_credentials(raw)
+    legacy = _load_legacy_credentials(profile)
+    if legacy is None:
+        return Credentials()
+    serialized = _serialize_credentials(legacy)
+    if serialized is not None:
+        try:
+            _set_entry(_bundle_account(profile), serialized)
+            _delete_legacy_entries(profile)
+        except keyring.errors.KeyringError:
+            pass
+    return legacy
 
 
 def save_credentials(creds: Credentials, profile: str = DEFAULT_PROFILE) -> None:
-    """Persist ``creds``. Fields set to ``None`` delete their keychain entry."""
+    """Persist ``creds`` in a single keychain item; empty credentials clear the profile."""
     require_keyring()
-    for field in _FIELDS:
-        value = getattr(creds, field)
-        account = _account(profile, field)
-        if value:
-            keyring.set_password(KEYRING_SERVICE, account, value)
-        else:
-            try:
-                keyring.delete_password(KEYRING_SERVICE, account)
-            except keyring.errors.PasswordDeleteError:
-                pass
+    serialized = _serialize_credentials(creds)
+    if serialized is not None:
+        _set_entry(_bundle_account(profile), serialized)
+    else:
+        _delete_entry(_bundle_account(profile))
+    _delete_legacy_entries(profile)
 
 
 def clear_credentials(profile: str = DEFAULT_PROFILE) -> None:
-    """Delete every keychain entry for ``profile``. Best-effort; never raises."""
+    """Delete stored credentials for ``profile``. Best-effort; never raises."""
     if not is_keyring_available():
         return
-    for field in _FIELDS:
-        try:
-            keyring.delete_password(KEYRING_SERVICE, _account(profile, field))
-        except keyring.errors.PasswordDeleteError:
-            pass
+    _delete_entry(_bundle_account(profile))
+    _delete_legacy_entries(profile)

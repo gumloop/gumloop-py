@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import keyring
 import keyring.backends.fail
+import keyring.errors
 import pytest
 
 from gumloop import GumloopError
+from gumloop.cli import credentials as credentials_module
+from gumloop.cli.credentials import KEYRING_SERVICE
 from gumloop.cli.credentials import Credentials
 from gumloop.cli.credentials import clear_credentials
 from gumloop.cli.credentials import load_credentials
@@ -103,3 +106,133 @@ def test_load_returns_empty_credentials_when_no_keychain() -> None:
         assert not loaded.has_any
     finally:
         keyring.set_keyring(previous)
+
+
+def test_credentials_use_one_keychain_entry_and_one_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    save_credentials(
+        Credentials(
+            access_token="tok",
+            refresh_token="ref",
+            base_url="https://example.com/api/v1",
+        )
+    )
+
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    for legacy_field in ("access_token", "refresh_token", "api_key", "user_id", "base_url"):
+        assert keyring.get_password(KEYRING_SERVICE, f"default:{legacy_field}") is None
+
+    reads: list[tuple[str, str]] = []
+    original_get = keyring.get_password
+
+    def counting_get(service: str, username: str) -> str | None:
+        reads.append((service, username))
+        return original_get(service, username)
+
+    monkeypatch.setattr(keyring, "get_password", counting_get)
+    loaded = load_credentials()
+
+    assert reads == [(KEYRING_SERVICE, "default:credentials")]
+    assert loaded == Credentials(
+        access_token="tok",
+        refresh_token="ref",
+        base_url="https://example.com/api/v1",
+    )
+
+
+def test_saving_empty_credentials_deletes_stored_entry() -> None:
+    save_credentials(Credentials(access_token="tok"))
+    save_credentials(Credentials())
+
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is None
+    assert load_credentials() == Credentials()
+
+
+def test_load_migrates_legacy_per_field_entries_into_single_item(monkeypatch: pytest.MonkeyPatch) -> None:
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "legacy_tok")
+    keyring.set_password(KEYRING_SERVICE, "default:refresh_token", "legacy_ref")
+    keyring.set_password(KEYRING_SERVICE, "default:base_url", "https://example.com/api/v1")
+
+    loaded = load_credentials()
+    assert loaded == Credentials(
+        access_token="legacy_tok",
+        refresh_token="legacy_ref",
+        base_url="https://example.com/api/v1",
+    )
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    for legacy_field in ("access_token", "refresh_token", "api_key", "user_id", "base_url"):
+        assert keyring.get_password(KEYRING_SERVICE, f"default:{legacy_field}") is None
+
+    reads: list[tuple[str, str]] = []
+    original_get = keyring.get_password
+
+    def counting_get(service: str, username: str) -> str | None:
+        reads.append((service, username))
+        return original_get(service, username)
+
+    monkeypatch.setattr(keyring, "get_password", counting_get)
+    assert load_credentials() == loaded
+    assert reads == [(KEYRING_SERVICE, "default:credentials")]
+
+
+def test_legacy_migration_keeps_old_entries_when_write_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "legacy_tok")
+
+    def failing_set(_account: str, _value: str) -> None:
+        raise keyring.errors.KeyringLocked("locked")
+
+    monkeypatch.setattr(credentials_module, "_set_entry", failing_set)
+
+    loaded = load_credentials()
+    assert loaded.access_token == "legacy_tok"
+    assert keyring.get_password(KEYRING_SERVICE, "default:access_token") == "legacy_tok"
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is None
+
+
+def test_save_and_clear_remove_legacy_per_field_entries() -> None:
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "old_tok")
+    keyring.set_password(KEYRING_SERVICE, "default:refresh_token", "old_ref")
+
+    save_credentials(Credentials(api_key="new_key", user_id="user_1"))
+    assert keyring.get_password(KEYRING_SERVICE, "default:access_token") is None
+    assert keyring.get_password(KEYRING_SERVICE, "default:refresh_token") is None
+    assert load_credentials() == Credentials(api_key="new_key", user_id="user_1")
+
+    keyring.set_password(KEYRING_SERVICE, "default:api_key", "stale_key")
+    clear_credentials()
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is None
+    assert keyring.get_password(KEYRING_SERVICE, "default:api_key") is None
+
+
+@pytest.mark.parametrize("corrupt_payload", ["not json", "[]", '"string"'])
+def test_load_returns_empty_credentials_on_corrupt_bundle(corrupt_payload: str) -> None:
+    keyring.set_password(KEYRING_SERVICE, "default:credentials", corrupt_payload)
+
+    assert load_credentials() == Credentials()
+
+
+def test_macos_save_updates_existing_item_in_place_before_falling_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(credentials_module, "_is_macos_keyring", lambda _backend: True)
+
+    updated: list[tuple[str, str, str]] = []
+    created: list[tuple[str, str, str]] = []
+
+    def fake_update(service: str, account: str, value: str) -> bool:
+        updated.append((service, account, value))
+        return len(updated) > 1
+
+    original_set = keyring.set_password
+
+    def spy_set(service: str, account: str, value: str) -> None:
+        created.append((service, account, value))
+        original_set(service, account, value)
+
+    monkeypatch.setattr(credentials_module, "_update_macos_keychain_item", fake_update)
+    monkeypatch.setattr(keyring, "set_password", spy_set)
+
+    save_credentials(Credentials(access_token="first"))
+    assert len(updated) == 1
+    assert len(created) == 1
+
+    save_credentials(Credentials(access_token="second"))
+    assert len(updated) == 2
+    assert len(created) == 1
