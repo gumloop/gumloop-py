@@ -1,17 +1,36 @@
 from __future__ import annotations
 
+from datetime import datetime
+from datetime import timezone
+from pathlib import Path
+
+import httpx
 import keyring
 import keyring.backends.fail
 import keyring.errors
 import pytest
+import respx
+from typer.testing import CliRunner
 
 from gumloop import GumloopError
+from gumloop import __version__
 from gumloop.cli import credentials as credentials_module
+from gumloop.cli import custom_proxy_service
 from gumloop.cli.credentials import KEYRING_SERVICE
 from gumloop.cli.credentials import Credentials
 from gumloop.cli.credentials import clear_credentials
 from gumloop.cli.credentials import load_credentials
 from gumloop.cli.credentials import save_credentials
+from gumloop.cli.custom_proxy_key import CustomProxyConnectionStatus
+from gumloop.cli.custom_proxy_key import CustomProxyRegistration
+from gumloop.cli.custom_proxy_key import backend_host
+from gumloop.cli.custom_proxy_key import load_registration
+from gumloop.cli.custom_proxy_key import save_connection_status
+from gumloop.cli.custom_proxy_key import save_registration
+from gumloop.cli.custom_proxy_lock import custom_proxy_lock
+from gumloop.cli.custom_proxy_service import CustomProxyServiceDetails
+from gumloop.cli.main import app
+from tests.sdk.helpers import API_BASE
 
 
 def test_bearer_token_prefers_access_token_over_api_key() -> None:
@@ -236,3 +255,152 @@ def test_macos_save_updates_existing_item_in_place_before_falling_back(monkeypat
     save_credentials(Credentials(access_token="second"))
     assert len(updated) == 2
     assert len(created) == 1
+
+
+class _FakeProxyService:
+    def __init__(self, *, installed: bool, executable_path: Path | None) -> None:
+        self._installed = installed
+        self._executable_path = executable_path
+        self.installed_with: list[Path] = []
+        self.state_during_install: list[tuple[str | None, str | None]] = []
+
+    def install(self, executable_path: Path) -> None:
+        self.installed_with.append(executable_path)
+        self.state_during_install.append(
+            (
+                keyring.get_password(KEYRING_SERVICE, "default:credentials"),
+                keyring.get_password(KEYRING_SERVICE, "default:access_token"),
+            )
+        )
+
+    def remove(self) -> None:
+        self._installed = False
+
+    def is_installed(self) -> bool:
+        return self._installed
+
+    def describe(self) -> CustomProxyServiceDetails:
+        return CustomProxyServiceDetails(
+            kind="fake",
+            path=Path("/tmp/fake-proxy-service"),
+            executable_path=self._executable_path,
+            log="/tmp/fake-proxy-service.log",
+        )
+
+
+def _seed_linked_proxy(host: str, *, running_version: str = "0.5.19") -> CustomProxyRegistration:
+    registration = CustomProxyRegistration(
+        custom_proxy_id="proxy_123",
+        name="Work laptop",
+        gateway_url="wss://gateway.example.com",
+        public_key="pk_test",
+        user_id="user_1",
+    )
+    save_registration(host, registration)
+    save_connection_status(
+        host,
+        CustomProxyConnectionStatus(
+            connected=True,
+            since=datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc),
+            pid=999999,
+            cli_version=running_version,
+        ),
+    )
+    return registration
+
+
+@respx.mock
+def test_upgrade_migration_hands_off_running_proxy_before_removing_legacy_entries(
+    cli_runner: CliRunner,
+    fake_executable_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host = backend_host(API_BASE)
+    registration = _seed_linked_proxy(host)
+    executable = fake_executable_path / "gumloop"
+    service = _FakeProxyService(installed=True, executable_path=executable)
+    monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+    monkeypatch.setattr(custom_proxy_service, "executable_version", lambda _path: __version__)
+
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "legacy_tok")
+    keyring.set_password(KEYRING_SERVICE, "default:refresh_token", "legacy_ref")
+    keyring.set_password(KEYRING_SERVICE, "default:base_url", API_BASE)
+    respx.get(f"{API_BASE}/models").mock(return_value=httpx.Response(200, json={"models": []}))
+
+    with custom_proxy_lock(host):
+        result = cli_runner.invoke(app, ["models", "list", "--json"])
+
+    assert result.exit_code == 0
+    assert service.installed_with == [executable]
+    # Bundle existed before restart, and legacy entries stayed until after handoff.
+    assert service.state_during_install[0][0] is not None
+    assert service.state_during_install[0][1] == "legacy_tok"
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    assert keyring.get_password(KEYRING_SERVICE, "default:access_token") is None
+    assert keyring.get_password(KEYRING_SERVICE, "default:refresh_token") is None
+    assert load_registration(host) == registration
+
+
+def test_upgrade_migration_keeps_legacy_entries_when_foreground_proxy_is_running(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host = backend_host(API_BASE)
+    _seed_linked_proxy(host)
+    service = _FakeProxyService(installed=False, executable_path=None)
+    monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "legacy_tok")
+    keyring.set_password(KEYRING_SERVICE, "default:base_url", API_BASE)
+
+    with custom_proxy_lock(host):
+        loaded = load_credentials()
+
+    assert loaded == Credentials(access_token="legacy_tok", base_url=API_BASE)
+    assert service.installed_with == []
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    assert keyring.get_password(KEYRING_SERVICE, "default:access_token") == "legacy_tok"
+
+
+def test_upgrade_migration_keeps_legacy_entries_when_service_binary_is_older(
+    fake_executable_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host = backend_host(API_BASE)
+    _seed_linked_proxy(host)
+    executable = fake_executable_path / "gumloop"
+    service = _FakeProxyService(installed=True, executable_path=executable)
+    monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+    monkeypatch.setattr(custom_proxy_service, "executable_version", lambda _path: "0.5.19")
+
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "legacy_tok")
+    keyring.set_password(KEYRING_SERVICE, "default:base_url", API_BASE)
+
+    with custom_proxy_lock(host):
+        loaded = load_credentials()
+
+    assert loaded == Credentials(access_token="legacy_tok", base_url=API_BASE)
+    assert service.installed_with == []
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    assert keyring.get_password(KEYRING_SERVICE, "default:access_token") == "legacy_tok"
+
+
+def test_upgrade_migration_does_not_start_stopped_proxy_service(
+    fake_executable_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host = backend_host(API_BASE)
+    _seed_linked_proxy(host)
+    executable = fake_executable_path / "gumloop"
+    service = _FakeProxyService(installed=True, executable_path=executable)
+    monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+    monkeypatch.setattr(custom_proxy_service, "executable_version", lambda _path: __version__)
+
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "legacy_tok")
+    keyring.set_password(KEYRING_SERVICE, "default:base_url", API_BASE)
+
+    loaded = load_credentials()
+
+    assert loaded == Credentials(access_token="legacy_tok", base_url=API_BASE)
+    assert service.installed_with == []
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    assert keyring.get_password(KEYRING_SERVICE, "default:access_token") is None

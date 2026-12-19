@@ -39,5 +39,12 @@ def is_running(host: str, home: Path | None = None) -> bool:
         return True
 
 
+def any_running(home: Path | None = None) -> bool:
+    directory = (home or Path.home()) / ".gumloop" / "custom-proxy"
+    if not directory.is_dir():
+        return False
+    return any(is_running(path.name.removesuffix(".lock"), home=home) for path in directory.glob("*.lock"))
+
+
 def _lock_path(host: str, home: Path | None) -> Path:
     return (home or Path.home()) / ".gumloop" / "custom-proxy" / f"{host}.lock"

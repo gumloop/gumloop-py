@@ -254,6 +254,19 @@ def require_keyring() -> None:
     )
 
 
+def _can_remove_legacy_entries(creds: Credentials) -> bool:
+    if sys.platform.startswith("win") or sys.platform == "cygwin":
+        return True
+    from urllib.parse import urlsplit
+
+    from gumloop._client import DEFAULT_BASE_URL
+    from gumloop._version import __version__
+    from gumloop.cli.custom_proxy_service import hand_off_legacy_proxy_for_host
+
+    host = urlsplit(creds.base_url or DEFAULT_BASE_URL).netloc
+    return hand_off_legacy_proxy_for_host(host, expected_version=__version__)
+
+
 def load_credentials(profile: str = DEFAULT_PROFILE) -> Credentials:
     """Best-effort load. Returns an empty ``Credentials`` when no keychain so
     the env-var-only path and ``gumloop --help`` still work on bare boxes."""
@@ -269,7 +282,8 @@ def load_credentials(profile: str = DEFAULT_PROFILE) -> Credentials:
     if serialized is not None:
         try:
             _set_entry(_bundle_account(profile), serialized)
-            _delete_legacy_entries(profile)
+            if profile != DEFAULT_PROFILE or _can_remove_legacy_entries(legacy):
+                _delete_legacy_entries(profile)
         except keyring.errors.KeyringError:
             pass
     return legacy

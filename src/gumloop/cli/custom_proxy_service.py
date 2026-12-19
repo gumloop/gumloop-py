@@ -219,6 +219,57 @@ def executable_version(executable_path: Path, run_command: CommandRunner | None 
     return version if result.returncode == 0 and version else None
 
 
+def restart_running_custom_proxy_service(*, home: Path | None = None) -> bool:
+    """Restarts an installed background proxy service only when a proxy is already running."""
+    if sys.platform.startswith("win") or sys.platform == "cygwin":
+        return False
+    try:
+        service = service_for_current_platform(home=home)
+    except (NoBackgroundService, GumloopError):
+        return False
+    if not service.is_installed():
+        return False
+    from gumloop.cli.custom_proxy_lock import any_running
+
+    if not any_running(home=home):
+        return False
+    executable = service.describe().executable_path
+    if executable is None or not executable.is_file():
+        executable = gumloop_executable()
+    service.install(executable)
+    return True
+
+
+def hand_off_legacy_proxy_for_host(host: str, *, expected_version: str, home: Path | None = None) -> bool:
+    """Returns whether legacy per-field credential entries for ``host`` can be removed safely."""
+    if sys.platform.startswith("win") or sys.platform == "cygwin":
+        return True
+    from gumloop.cli.custom_proxy_key import load_connection_status
+    from gumloop.cli.custom_proxy_lock import is_running
+
+    if not is_running(host, home=home):
+        return True
+    status = load_connection_status(host, home=home)
+    if status is not None and (status.pid == os.getpid() or status.cli_version == expected_version):
+        return True
+    try:
+        service = service_for_current_platform(home=home)
+    except (NoBackgroundService, GumloopError):
+        return False
+    if not service.is_installed():
+        return False
+    executable = service.describe().executable_path
+    if executable is None or not executable.is_file():
+        return False
+    if executable_version(executable) != expected_version:
+        return False
+    try:
+        service.install(executable)
+    except GumloopError:
+        return False
+    return True
+
+
 def _systemd_quote(value: str) -> str:
     escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
     return f'"{escaped}"'

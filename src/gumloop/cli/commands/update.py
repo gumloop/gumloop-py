@@ -11,9 +11,11 @@ from pathlib import Path
 import httpx
 import typer
 
+from gumloop import GumloopError
 from gumloop import __version__
 from gumloop.cli.console import console
 from gumloop.cli.console import error_console
+from gumloop.cli.custom_proxy_service import restart_running_custom_proxy_service
 
 PYPI_JSON_URL = "https://pypi.org/pypi/gumloop/json"
 UPDATE_CHECK_INTERVAL_SECONDS = 24 * 60 * 60
@@ -114,7 +116,19 @@ def update() -> None:
         raise typer.Exit(1)
 
     _write_check_state(latest)
+    _handoff_running_custom_proxy()
     console.print(f"[green]Updated to gumloop {latest}.[/green]")
+
+
+def _handoff_running_custom_proxy() -> None:
+    try:
+        if restart_running_custom_proxy_service():
+            console.print("Restarted the background browser proxy service.")
+    except GumloopError as error:
+        error_console.print(
+            f"[yellow]Warning:[/yellow] could not restart the background browser proxy service ({error}). "
+            "Run `gumloop browser proxy link` to reconnect it."
+        )
 
 
 def _check_state_path() -> Path:
