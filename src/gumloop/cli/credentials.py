@@ -254,17 +254,56 @@ def require_keyring() -> None:
     )
 
 
-def _can_remove_legacy_entries(creds: Credentials) -> bool:
-    if sys.platform.startswith("win") or sys.platform == "cygwin":
-        return True
+def _save_legacy_credentials(creds: Credentials, profile: str) -> None:
+    for field in _FIELDS:
+        value = getattr(creds, field)
+        account = _legacy_account(profile, field)
+        if value:
+            _set_entry(account, value)
+        else:
+            _delete_entry(account)
+
+
+def _plan_legacy_proxy_handoff(creds: Credentials):
     from urllib.parse import urlsplit
 
     from gumloop._client import DEFAULT_BASE_URL
     from gumloop._version import __version__
-    from gumloop.cli.custom_proxy_service import hand_off_legacy_proxy_for_host
+    from gumloop.cli.custom_proxy_service import plan_legacy_proxy_handoff
 
     host = urlsplit(creds.base_url or DEFAULT_BASE_URL).netloc
-    return hand_off_legacy_proxy_for_host(host, expected_version=__version__)
+    return plan_legacy_proxy_handoff(host, expected_version=__version__)
+
+
+def _migrate_legacy_credentials(profile: str, legacy: Credentials) -> None:
+    serialized = _serialize_credentials(legacy)
+    if serialized is None:
+        return
+    if profile != DEFAULT_PROFILE:
+        try:
+            _set_entry(_bundle_account(profile), serialized)
+            _delete_legacy_entries(profile)
+        except keyring.errors.KeyringError:
+            pass
+        return
+
+    plan = _plan_legacy_proxy_handoff(legacy)
+    if plan is None:
+        return
+    try:
+        _set_entry(_bundle_account(profile), serialized)
+    except keyring.errors.KeyringError:
+        return
+    if not plan.complete():
+        try:
+            _delete_entry(_bundle_account(profile))
+        except keyring.errors.KeyringError:
+            pass
+        return
+    try:
+        _delete_legacy_entries(profile)
+    except keyring.errors.KeyringError:
+        pass
 
 
 def load_credentials(profile: str = DEFAULT_PROFILE) -> Credentials:
@@ -278,14 +317,7 @@ def load_credentials(profile: str = DEFAULT_PROFILE) -> Credentials:
     legacy = _load_legacy_credentials(profile)
     if legacy is None:
         return Credentials()
-    serialized = _serialize_credentials(legacy)
-    if serialized is not None:
-        try:
-            _set_entry(_bundle_account(profile), serialized)
-            if profile != DEFAULT_PROFILE or _can_remove_legacy_entries(legacy):
-                _delete_legacy_entries(profile)
-        except keyring.errors.KeyringError:
-            pass
+    _migrate_legacy_credentials(profile, legacy)
     return legacy
 
 
@@ -293,10 +325,25 @@ def save_credentials(creds: Credentials, profile: str = DEFAULT_PROFILE) -> None
     """Persist ``creds`` in a single keychain item; empty credentials clear the profile."""
     require_keyring()
     serialized = _serialize_credentials(creds)
-    if serialized is not None:
-        _set_entry(_bundle_account(profile), serialized)
-    else:
+    if serialized is None:
         _delete_entry(_bundle_account(profile))
+        _delete_legacy_entries(profile)
+        return
+
+    if profile == DEFAULT_PROFILE and keyring.get_password(KEYRING_SERVICE, _bundle_account(profile)) is None:
+        plan = _plan_legacy_proxy_handoff(creds)
+        if plan is None:
+            _save_legacy_credentials(creds, profile)
+            return
+        _set_entry(_bundle_account(profile), serialized)
+        if not plan.complete():
+            _delete_entry(_bundle_account(profile))
+            _save_legacy_credentials(creds, profile)
+            return
+        _delete_legacy_entries(profile)
+        return
+
+    _set_entry(_bundle_account(profile), serialized)
     _delete_legacy_entries(profile)
 
 

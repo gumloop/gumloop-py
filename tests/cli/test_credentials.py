@@ -258,9 +258,10 @@ def test_macos_save_updates_existing_item_in_place_before_falling_back(monkeypat
 
 
 class _FakeProxyService:
-    def __init__(self, *, installed: bool, executable_path: Path | None) -> None:
+    def __init__(self, *, installed: bool, executable_path: Path | None, fail_install: bool = False) -> None:
         self._installed = installed
         self._executable_path = executable_path
+        self._fail_install = fail_install
         self.installed_with: list[Path] = []
         self.state_during_install: list[tuple[str | None, str | None]] = []
 
@@ -272,6 +273,8 @@ class _FakeProxyService:
                 keyring.get_password(KEYRING_SERVICE, "default:access_token"),
             )
         )
+        if self._fail_install:
+            raise GumloopError("service restart failed")
 
     def remove(self) -> None:
         self._installed = False
@@ -357,7 +360,7 @@ def test_upgrade_migration_keeps_legacy_entries_when_foreground_proxy_is_running
 
     assert loaded == Credentials(access_token="legacy_tok", base_url=API_BASE)
     assert service.installed_with == []
-    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is None
     assert keyring.get_password(KEYRING_SERVICE, "default:access_token") == "legacy_tok"
 
 
@@ -380,8 +383,87 @@ def test_upgrade_migration_keeps_legacy_entries_when_service_binary_is_older(
 
     assert loaded == Credentials(access_token="legacy_tok", base_url=API_BASE)
     assert service.installed_with == []
-    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is None
     assert keyring.get_password(KEYRING_SERVICE, "default:access_token") == "legacy_tok"
+
+
+def test_upgrade_migration_rolls_back_bundle_when_service_restart_fails(
+    fake_executable_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host = backend_host(API_BASE)
+    _seed_linked_proxy(host)
+    executable = fake_executable_path / "gumloop"
+    service = _FakeProxyService(installed=True, executable_path=executable, fail_install=True)
+    monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+    monkeypatch.setattr(custom_proxy_service, "executable_version", lambda _path: __version__)
+
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "legacy_tok")
+    keyring.set_password(KEYRING_SERVICE, "default:base_url", API_BASE)
+
+    with custom_proxy_lock(host):
+        loaded = load_credentials()
+
+    assert loaded == Credentials(access_token="legacy_tok", base_url=API_BASE)
+    assert service.installed_with == [executable]
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is None
+    assert keyring.get_password(KEYRING_SERVICE, "default:access_token") == "legacy_tok"
+
+
+@respx.mock
+def test_deferred_migration_survives_oauth_rotation_by_older_foreground_proxy(
+    cli_runner: CliRunner,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host = backend_host(API_BASE)
+    _seed_linked_proxy(host)
+    service = _FakeProxyService(installed=False, executable_path=None)
+    monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+
+    keyring.set_password(KEYRING_SERVICE, "default:access_token", "expired_a1")
+    keyring.set_password(KEYRING_SERVICE, "default:refresh_token", "R1")
+    keyring.set_password(KEYRING_SERVICE, "default:base_url", API_BASE)
+
+    seen_refresh_tokens: list[str] = []
+
+    def token_response(request: httpx.Request) -> httpx.Response:
+        from urllib.parse import parse_qs
+
+        refresh_token = parse_qs(request.content.decode())["refresh_token"][0]
+        seen_refresh_tokens.append(refresh_token)
+        if refresh_token != "R2":
+            return httpx.Response(400, json={"error": "invalid_grant"})
+        return httpx.Response(200, json={"access_token": "fresh_a3", "refresh_token": "R3"})
+
+    respx.post("https://api.gumloop.com/oauth/token").mock(side_effect=token_response)
+    respx.get(f"{API_BASE}/models").mock(
+        side_effect=[
+            httpx.Response(401, json={"error": {"message": "expired"}}),
+            httpx.Response(200, json={"models": []}),
+        ]
+    )
+
+    with custom_proxy_lock(host):
+        # First read defers migration while the older foreground proxy is running.
+        assert load_credentials().refresh_token == "R1"
+        assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is None
+
+        # Older foreground proxy rotates OAuth tokens in the legacy per-field entries.
+        keyring.set_password(KEYRING_SERVICE, "default:access_token", "expired_a2")
+        keyring.set_password(KEYRING_SERVICE, "default:refresh_token", "R2")
+
+        result = cli_runner.invoke(app, ["models", "list", "--json"])
+        assert result.exit_code == 0
+        assert seen_refresh_tokens == ["R2"]
+        assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is None
+        assert keyring.get_password(KEYRING_SERVICE, "default:access_token") == "fresh_a3"
+        assert keyring.get_password(KEYRING_SERVICE, "default:refresh_token") == "R3"
+
+    # Once the older foreground proxy exits, the next read completes migration cleanly.
+    migrated = load_credentials()
+    assert migrated == Credentials(access_token="fresh_a3", refresh_token="R3", base_url=API_BASE)
+    assert keyring.get_password(KEYRING_SERVICE, "default:credentials") is not None
+    assert keyring.get_password(KEYRING_SERVICE, "default:refresh_token") is None
 
 
 def test_upgrade_migration_does_not_start_stopped_proxy_service(

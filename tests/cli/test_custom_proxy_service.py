@@ -152,6 +152,7 @@ def test_managed_update_restarts_running_proxy_and_preserves_registration(
     executable = fake_executable_path / "gumloop"
     service = _FakeService(installed=True, executable_path=executable)
     monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+    monkeypatch.setattr(custom_proxy_service, "executable_version", lambda _path: "99.0.0")
 
     with custom_proxy_lock("api.gumloop.com"):
         result = cli_runner.invoke(app, ["update"])
@@ -159,6 +160,28 @@ def test_managed_update_restarts_running_proxy_and_preserves_registration(
     assert result.exit_code == 0
     assert service.installed_with == [executable]
     assert load_registration("api.gumloop.com") == registration
+
+
+def test_managed_update_skips_restart_when_service_uses_separate_older_install(
+    cli_runner: CliRunner,
+    temporary_home: Path,
+    fake_executable_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _setup_managed_update(temporary_home, monkeypatch)
+    executable = fake_executable_path / "gumloop"
+    service = _FakeService(installed=True, executable_path=executable)
+    monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+    monkeypatch.setattr(custom_proxy_service, "executable_version", lambda _path: "0.5.19")
+
+    with custom_proxy_lock("api.gumloop.com"):
+        result = cli_runner.invoke(app, ["update"])
+
+    assert result.exit_code == 0
+    assert service.installed_with == []
+    unwrapped = result.output.replace("\n", "")
+    assert str(executable) in unwrapped
+    assert "not restarted" in unwrapped
 
 
 def test_managed_update_does_not_start_stopped_proxy_service(
@@ -171,6 +194,7 @@ def test_managed_update_does_not_start_stopped_proxy_service(
     executable = fake_executable_path / "gumloop"
     service = _FakeService(installed=True, executable_path=executable)
     monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+    monkeypatch.setattr(custom_proxy_service, "executable_version", lambda _path: "99.0.0")
 
     result = cli_runner.invoke(app, ["update"])
 
@@ -188,6 +212,7 @@ def test_managed_update_warns_when_proxy_restart_fails(
     executable = fake_executable_path / "gumloop"
     service = _FakeService(installed=True, executable_path=executable, fail_install=True)
     monkeypatch.setattr(custom_proxy_service, "service_for_current_platform", lambda home=None: service)
+    monkeypatch.setattr(custom_proxy_service, "executable_version", lambda _path: "99.0.0")
 
     with custom_proxy_lock("api.gumloop.com"):
         result = cli_runner.invoke(app, ["update"])
