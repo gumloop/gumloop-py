@@ -97,6 +97,28 @@ def test_call_with_refresh_clears_credentials_and_raises_auth_error_when_refresh
     assert cleared.refresh_token is None
 
 
+@respx.mock
+def test_call_with_refresh_adopts_replacement_token_instead_of_clearing_on_stale_4xx() -> None:
+    models_route = respx.get(f"{API_BASE}/models").mock(
+        side_effect=[
+            httpx.Response(401, json={"error": {"message": "expired"}}),
+            httpx.Response(200, json={"model_groups": [{"name": "auto"}]}),
+        ]
+    )
+    respx.post(f"{OAUTH_BASE}/oauth/token").mock(return_value=httpx.Response(400, json={"error": "invalid_grant"}))
+
+    # Another process rotated R1 -> R2 while this context still held R1 in memory.
+    save_credentials(Credentials(access_token="fresh_a2", refresh_token="R2"))
+    cli = CliContext(credentials=Credentials(access_token="stale_a1", refresh_token="R1"))
+
+    result = cli.call_with_refresh(lambda client: client.models.list())
+
+    assert result.model_groups == [{"name": "auto"}]
+    assert models_route.calls[1].request.headers["Authorization"] == "Bearer fresh_a2"
+    assert cli.credentials.refresh_token == "R2"
+    assert load_credentials().refresh_token == "R2"
+
+
 def test_effective_base_url_layers_override_over_creds_over_sdk_default() -> None:
     from gumloop._client import DEFAULT_BASE_URL
 
