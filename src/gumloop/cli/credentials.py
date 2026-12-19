@@ -3,6 +3,7 @@ raises if the OS keychain is unavailable."""
 
 from __future__ import annotations
 
+import base64
 import ctypes
 import ctypes.util
 import json
@@ -51,6 +52,20 @@ class Credentials:
         if self.api_key:
             return "api_key"
         return None
+
+    def login_user_id(self) -> str | None:
+        """Unverified account identifier used only to tell local logins apart."""
+        if self.auth_method == "api_key":
+            return self.user_id
+        if not self.access_token:
+            return None
+        try:
+            payload = self.access_token.split(".")[1]
+            claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        except (IndexError, ValueError):
+            return None
+        subject = claims.get("sub") if isinstance(claims, dict) else None
+        return subject if isinstance(subject, str) and subject else None
 
 
 _FIELDS: tuple[str, ...] = tuple(f.name for f in fields(Credentials))
