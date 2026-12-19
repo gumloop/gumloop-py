@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import json
 import os
 import socket
 import sys
@@ -442,23 +440,8 @@ def _owner_login(host: str, registration: CustomProxyRegistration) -> Credential
 
 def _is_someone_else(registration: CustomProxyRegistration, credentials: Credentials) -> bool:
     """Only when both users are known: another user's gateway token request answers personal_custom_proxy_not_found."""
-    login_user_id = _login_user_id(credentials)
+    login_user_id = credentials.login_user_id()
     return None not in (registration.user_id, login_user_id) and login_user_id != registration.user_id
-
-
-def _login_user_id(credentials: Credentials) -> str | None:
-    """Read from the access token without verifying it, which only tells logins apart."""
-    if credentials.auth_method == "api_key":
-        return credentials.user_id
-    if not credentials.access_token:
-        return None
-    try:
-        payload = credentials.access_token.split(".")[1]
-        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (IndexError, ValueError):
-        return None
-    subject = claims.get("sub") if isinstance(claims, dict) else None
-    return subject if isinstance(subject, str) else None
 
 
 def _gateway_token(host: str, registration: CustomProxyRegistration) -> CustomProxyGatewayToken:
@@ -507,7 +490,7 @@ def _register(
         name=response.custom_proxy.name,
         gateway_url=response.gateway_url,
         public_key=public_key_text(key),
-        user_id=_login_user_id(_stored_credentials()),
+        user_id=_stored_credentials().login_user_id(),
     )
     save_registration(host, registration)
     added_name = escape_markup(response.custom_proxy.name)
