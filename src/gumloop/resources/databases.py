@@ -4,6 +4,7 @@ import os
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
+from pathlib import Path
 from typing import overload
 from urllib.parse import quote
 
@@ -52,19 +53,19 @@ def _upload_name(file: str | os.PathLike[str] | bytes, name: str | None) -> str:
         return name
     if isinstance(file, bytes):
         raise GumloopError("Pass name when uploading bytes.")
-    return os.path.basename(os.fspath(file))
+    return Path(file).name
 
 
 def _read_file_pieces(file: str | os.PathLike[str] | bytes) -> Iterator[bytes]:
     """Always yields at least one piece, so an empty file uploads as one empty piece."""
-    size = len(file) if isinstance(file, bytes) else os.path.getsize(file)
+    size = len(file) if isinstance(file, bytes) else Path(file).stat().st_size
     if size > _MAX_FILE_BYTES:
         raise GumloopError(f"A database file can be up to {_MAX_FILE_BYTES // (1024 * 1024)} MB.")
     if isinstance(file, bytes):
         for start in range(0, max(size, 1), _FILE_PIECE_BYTES):
             yield file[start : start + _FILE_PIECE_BYTES]
         return
-    with open(file, "rb") as opened:
+    with Path(file).open("rb") as opened:
         piece = opened.read(_FILE_PIECE_BYTES)
         while True:
             yield piece
