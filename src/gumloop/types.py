@@ -2048,13 +2048,14 @@ class SavedQueryWriteResponse(_Model):
 
 
 class DatabaseFile(_Model):
-    """A file of a database. ``url`` is a signed link that expires 3 hours after it was made."""
+    """A file of a database. ``url`` is a signed link that expires 3 hours after it was made. A lookup always
+    returns it; an upload returns ``None`` when the link couldn't be made, and a later lookup gets it."""
 
     file_id: str
     name: str
     content_type: str | None = None
     size_bytes: int
-    url: str
+    url: str | None = None
 
 
 class DatabaseFilesResponse(_Model):
