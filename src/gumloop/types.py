@@ -2040,6 +2040,13 @@ class DatabaseInsertResponse(_Model):
     rows_inserted: int
 
 
+class SavedQueryResponse(DatabaseQueryResponse):
+    """A saved read's rows. ``result_id`` is what ``saved_queries.files`` sends to look up the files in ``rows``,
+    for 3 hours; it is ``None`` when no row holds a file."""
+
+    result_id: str | None = None
+
+
 class SavedQueryWriteResponse(_Model):
     """``rows_inserted`` for a saved insert, ``rows_changed`` for a saved update or delete."""
 
