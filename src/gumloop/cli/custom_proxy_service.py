@@ -219,6 +219,93 @@ def executable_version(executable_path: Path, run_command: CommandRunner | None 
     return version if result.returncode == 0 and version else None
 
 
+@dataclass(frozen=True)
+class ProxyServiceRestartResult:
+    restarted: bool
+    unmanaged_executable: Path | None = None
+    unmanaged_version: str | None = None
+
+
+@dataclass(frozen=True)
+class LegacyProxyHandoff:
+    _service: CustomProxyService | None = None
+    _executable: Path | None = None
+
+    def complete(self) -> bool:
+        if self._service is None or self._executable is None:
+            return True
+        try:
+            self._service.install(self._executable)
+        except GumloopError:
+            return False
+        return True
+
+
+def restart_running_custom_proxy_service(
+    *,
+    expected_version: str,
+    fallback_executable: Path | None = None,
+    home: Path | None = None,
+) -> ProxyServiceRestartResult:
+    """Restarts an installed background proxy only when it is running and points at ``expected_version``."""
+    if sys.platform.startswith("win") or sys.platform == "cygwin":
+        return ProxyServiceRestartResult(restarted=False)
+    try:
+        service = service_for_current_platform(home=home)
+    except (NoBackgroundService, GumloopError):
+        return ProxyServiceRestartResult(restarted=False)
+    if not service.is_installed():
+        return ProxyServiceRestartResult(restarted=False)
+    from gumloop.cli.custom_proxy_lock import any_running
+
+    if not any_running(home=home):
+        return ProxyServiceRestartResult(restarted=False)
+    configured = service.describe().executable_path
+    if configured is not None and configured.is_file():
+        executable = configured
+    elif fallback_executable is not None and fallback_executable.is_file():
+        executable = fallback_executable
+    else:
+        executable = gumloop_executable()
+    installed_version = executable_version(executable)
+    if installed_version != expected_version:
+        return ProxyServiceRestartResult(
+            restarted=False,
+            unmanaged_executable=executable,
+            unmanaged_version=installed_version,
+        )
+    service.install(executable)
+    return ProxyServiceRestartResult(restarted=True)
+
+
+def plan_legacy_proxy_handoff(
+    host: str, *, expected_version: str, home: Path | None = None
+) -> LegacyProxyHandoff | None:
+    """Returns a handoff plan when migrating ``host`` off legacy entries is safe, or None to defer."""
+    if sys.platform.startswith("win") or sys.platform == "cygwin":
+        return LegacyProxyHandoff()
+    from gumloop.cli.custom_proxy_key import load_connection_status
+    from gumloop.cli.custom_proxy_lock import is_running
+
+    if not is_running(host, home=home):
+        return LegacyProxyHandoff()
+    status = load_connection_status(host, home=home)
+    if status is not None and (status.pid == os.getpid() or status.cli_version == expected_version):
+        return LegacyProxyHandoff()
+    try:
+        service = service_for_current_platform(home=home)
+    except (NoBackgroundService, GumloopError):
+        return None
+    if not service.is_installed():
+        return None
+    executable = service.describe().executable_path
+    if executable is None or not executable.is_file():
+        return None
+    if executable_version(executable) != expected_version:
+        return None
+    return LegacyProxyHandoff(_service=service, _executable=executable)
+
+
 def _systemd_quote(value: str) -> str:
     escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
     return f'"{escaped}"'

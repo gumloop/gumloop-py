@@ -14,6 +14,7 @@ from gumloop import Gumloop
 from gumloop._client import DEFAULT_BASE_URL
 from gumloop.cli.credentials import Credentials
 from gumloop.cli.credentials import clear_credentials
+from gumloop.cli.credentials import load_credentials
 from gumloop.cli.credentials import save_credentials
 from gumloop.cli.oauth import refresh_oauth_tokens
 
@@ -89,6 +90,26 @@ class CliContext:
                 # NOT wipe the keychain - otherwise a flaky connection forces
                 # a re-login even though the credentials are still valid.
                 if 400 <= refresh_error.status_code < 500:
+                    stored = load_credentials()
+                    if stored.has_any and stored.refresh_token != self.credentials.refresh_token:
+                        same_backend = (stored.base_url or DEFAULT_BASE_URL) == (
+                            self.credentials.base_url or DEFAULT_BASE_URL
+                        )
+                        current_subject = self.credentials.login_user_id()
+                        stored_subject = stored.login_user_id()
+                        if (
+                            same_backend
+                            and stored.auth_method == "oauth"
+                            and stored.access_token
+                            and stored.refresh_token
+                            and current_subject is not None
+                            and current_subject == stored_subject
+                        ):
+                            self.credentials = stored
+                            return fn(self.build_client())
+                        raise AuthenticationError(
+                            "Stored credentials changed while this command was running. Retry the command."
+                        ) from refresh_error
                     clear_credentials()
                     raise AuthenticationError(
                         "Session expired or revoked. Run `gumloop login` to sign in again."

@@ -10,10 +10,13 @@ from pathlib import Path
 
 import httpx
 import typer
+from rich.markup import escape as escape_markup
 
+from gumloop import GumloopError
 from gumloop import __version__
 from gumloop.cli.console import console
 from gumloop.cli.console import error_console
+from gumloop.cli.custom_proxy_service import restart_running_custom_proxy_service
 
 PYPI_JSON_URL = "https://pypi.org/pypi/gumloop/json"
 UPDATE_CHECK_INTERVAL_SECONDS = 24 * 60 * 60
@@ -114,7 +117,32 @@ def update() -> None:
         raise typer.Exit(1)
 
     _write_check_state(latest)
+    _handoff_running_custom_proxy(home, latest)
     console.print(f"[green]Updated to gumloop {latest}.[/green]")
+
+
+def _handoff_running_custom_proxy(home: Path, latest: str) -> None:
+    try:
+        result = restart_running_custom_proxy_service(
+            expected_version=latest,
+            fallback_executable=home / "venv" / "bin" / "gumloop",
+        )
+    except GumloopError as error:
+        error_console.print(
+            f"[yellow]Warning:[/yellow] could not restart the background browser proxy service ({error}). "
+            "Run `gumloop browser proxy link` to reconnect it."
+        )
+        return
+    if result.restarted:
+        console.print("Restarted the background browser proxy service.")
+    elif result.unmanaged_executable is not None:
+        version_label = result.unmanaged_version or "an unknown version"
+        console.print(
+            f"[yellow]Note:[/yellow] the running background browser proxy uses "
+            f"`{escape_markup(str(result.unmanaged_executable))}` ({escape_markup(version_label)}), "
+            f"not {escape_markup(latest)}, so it was not restarted. "
+            "Upgrade that installation or run `gumloop browser proxy link` to switch it."
+        )
 
 
 def _check_state_path() -> Path:
