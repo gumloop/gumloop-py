@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 import respx
 
+from gumloop import APIStatusError
 from gumloop import AsyncGumloop
 from gumloop import Gumloop
 from tests.sdk.helpers import API_BASE
@@ -50,3 +52,32 @@ def test_async_client_writes(async_client: AsyncGumloop) -> None:
     result = asyncio.run(async_client.saved_queries.write("add_lead", {"name": "Acme"}))
 
     assert (request_json(route.calls[0].request), result.rows_inserted) == ({"params": {"name": "Acme"}}, 1)
+
+
+@respx.mock
+def test_write_sends_a_list_as_one_call(client: Gumloop) -> None:
+    route = respx.post(f"{API_BASE}/saved_queries/add_lead/write").respond(200, json={"rows_inserted": 2})
+
+    result = client.saved_queries.write("add_lead", [{"name": "Acme"}, {"name": "Globex"}])
+
+    assert request_json(route.calls[0].request) == {"params": [{"name": "Acme"}, {"name": "Globex"}]}
+    assert result.rows_inserted == 2
+
+
+@respx.mock
+def test_an_empty_list_is_not_sent_as_a_row_without_params(client: Gumloop) -> None:
+    route = respx.post(f"{API_BASE}/saved_queries/add_lead/write").respond(400, json={})
+
+    with pytest.raises(APIStatusError):
+        client.saved_queries.write("add_lead", [])
+
+    assert request_json(route.calls[0].request) == {"params": []}
+
+
+@respx.mock
+def test_async_client_writes_a_list(async_client: AsyncGumloop) -> None:
+    route = respx.post(f"{API_BASE}/saved_queries/add_lead/write").respond(200, json={"rows_inserted": 2})
+
+    asyncio.run(async_client.saved_queries.write("add_lead", [{"name": "Acme"}, {"name": "Globex"}]))
+
+    assert request_json(route.calls[0].request) == {"params": [{"name": "Acme"}, {"name": "Globex"}]}
