@@ -46,18 +46,7 @@ def test_a_name_cannot_change_the_path(client: Gumloop) -> None:
 
 
 @respx.mock
-def test_query_returns_the_result_id_its_files_are_looked_up_with(client: Gumloop) -> None:
-    respx.post(f"{API_BASE}/saved_queries/find_contracts/query").respond(
-        200, json={"columns": ["signed_copy"], "rows": [["file_1"]], "truncated": False, "result_id": "result_1"}
-    )
-
-    result = client.saved_queries.query("find_contracts")
-
-    assert result.result_id == "result_1"
-
-
-@respx.mock
-def test_files_looks_up_ids_with_the_result_id_of_the_read(client: Gumloop) -> None:
+def test_files_looks_up_ids_through_the_saved_read(client: Gumloop) -> None:
     route = respx.post(f"{API_BASE}/saved_queries/find_lead/files").respond(
         200,
         json={
@@ -73,9 +62,9 @@ def test_files_looks_up_ids_with_the_result_id_of_the_read(client: Gumloop) -> N
         },
     )
 
-    result = client.saved_queries.files("find_lead", "result_1", ["file_1", "file_gone"])
+    result = client.saved_queries.files("find_lead", ["file_1", "file_gone"])
 
-    assert request_json(route.calls[0].request) == {"result_id": "result_1", "file_ids": ["file_1", "file_gone"]}
+    assert request_json(route.calls[0].request) == {"file_ids": ["file_1", "file_gone"]}
     assert [(file.file_id, file.content_type) for file in result.files] == [("file_1", None)]
 
 
@@ -118,9 +107,9 @@ def test_async_client_writes_a_list(async_client: AsyncGumloop) -> None:
 
 
 @respx.mock
-def test_async_client_looks_up_files_with_the_result_id(async_client: AsyncGumloop) -> None:
+def test_async_client_looks_up_files(async_client: AsyncGumloop) -> None:
     route = respx.post(f"{API_BASE}/saved_queries/find_lead/files").respond(200, json={"files": []})
 
-    asyncio.run(async_client.saved_queries.files("find_lead", "result_1", ["file_1"]))
+    asyncio.run(async_client.saved_queries.files("find_lead", ["file_1"]))
 
-    assert request_json(route.calls[0].request) == {"result_id": "result_1", "file_ids": ["file_1"]}
+    assert request_json(route.calls[0].request) == {"file_ids": ["file_1"]}
