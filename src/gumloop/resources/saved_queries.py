@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
+from collections.abc import Sequence
 from urllib.parse import quote
 
-from gumloop._http import AsyncHttpClient, HttpClient
-from gumloop.types import DatabaseQueryResponse, DatabaseValue, SavedQueryWriteResponse
+from gumloop._http import AsyncHttpClient
+from gumloop._http import HttpClient
+from gumloop.types import DatabaseQueryResponse
+from gumloop.types import DatabaseValue
+from gumloop.types import SavedQueryWriteResponse
 
 _WriteParams = Mapping[str, DatabaseValue] | Sequence[Mapping[str, DatabaseValue]]
 
@@ -29,23 +33,17 @@ class SavedQueries:
     def __init__(self, client: HttpClient) -> None:
         self._client = client
 
-    def query(
-        self, name: str, params: Mapping[str, DatabaseValue] | None = None
-    ) -> DatabaseQueryResponse:
+    def query(self, name: str, params: Mapping[str, DatabaseValue] | None = None) -> DatabaseQueryResponse:
         """Run the artifact's saved read ``name``. ``params`` fill its ``:name`` placeholders."""
         return DatabaseQueryResponse.model_validate(
             self._client.post(_path("query", name), json=_body(params), scoped=False)
         )
 
-    def write(
-        self, name: str, params: _WriteParams | None = None
-    ) -> SavedQueryWriteResponse:
+    def write(self, name: str, params: _WriteParams | None = None) -> SavedQueryWriteResponse:
         """Run the artifact's saved insert, update or delete ``name``. ``params`` fill its ``:name`` placeholders.
         For an insert, a list of ``params`` adds a row for each, up to 1,000 a call, and adds all of them or none."""
         return SavedQueryWriteResponse.model_validate(
-            self._client.post(
-                _path("write", name), json=_write_body(params), scoped=False
-            )
+            self._client.post(_path("write", name), json=_write_body(params), scoped=False)
         )
 
 
@@ -55,23 +53,15 @@ class AsyncSavedQueries:
     def __init__(self, client: AsyncHttpClient) -> None:
         self._client = client
 
-    async def query(
-        self, name: str, params: Mapping[str, DatabaseValue] | None = None
-    ) -> DatabaseQueryResponse:
+    async def query(self, name: str, params: Mapping[str, DatabaseValue] | None = None) -> DatabaseQueryResponse:
         """Run the artifact's saved read ``name``. ``params`` fill its ``:name`` placeholders."""
         return DatabaseQueryResponse.model_validate(
-            await self._client.post(
-                _path("query", name), json=_body(params), scoped=False
-            )
+            await self._client.post(_path("query", name), json=_body(params), scoped=False)
         )
 
-    async def write(
-        self, name: str, params: _WriteParams | None = None
-    ) -> SavedQueryWriteResponse:
+    async def write(self, name: str, params: _WriteParams | None = None) -> SavedQueryWriteResponse:
         """Run the artifact's saved insert, update or delete ``name``. ``params`` fill its ``:name`` placeholders.
         For an insert, a list of ``params`` adds a row for each, up to 1,000 a call, and adds all of them or none."""
         return SavedQueryWriteResponse.model_validate(
-            await self._client.post(
-                _path("write", name), json=_write_body(params), scoped=False
-            )
+            await self._client.post(_path("write", name), json=_write_body(params), scoped=False)
         )
