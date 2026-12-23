@@ -352,3 +352,14 @@ leads = client.saved_queries.query("find_lead", {"stage": "won"})
 client.saved_queries.write("add_lead", {"name": "Acme"})
 client.saved_queries.write("add_lead", [{"name": "Globex"}, {"name": "Initech"}])
 ```
+
+A file column holds file IDs. `client.databases.upload_file(database_id, path_or_bytes, name=...)` uploads a file of up to 100 MB and returns its `file_id`; `name` is required for bytes. Reads return only file IDs. `client.databases.files(database_id, file_ids)` returns each file's name, type, size and a link that lasts 3 hours, for up to 500 IDs a call; an ID the database no longer lists is left out. An artifact's scripts use `client.saved_queries.files(name, file_ids)`, where `name` is a saved read on the files' database. It returns only files the person's reads returned or they uploaded in the last 3 hours, and a saved query refuses a value naming any other of the database's files.
+
+```python
+uploaded = client.databases.upload_file("DATABASE_ID", "./contract.pdf")
+client.databases.insert("DATABASE_ID", "contracts", ["customer", "signed_copy"], [["Acme", uploaded.file_id]])
+links = client.databases.files("DATABASE_ID", [uploaded.file_id])
+
+contracts = client.saved_queries.query("find_contracts")
+links = client.saved_queries.files("find_contracts", [row[1] for row in contracts.rows])
+```
