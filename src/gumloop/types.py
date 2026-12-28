@@ -2045,3 +2045,20 @@ class SavedQueryWriteResponse(_Model):
 
     rows_inserted: int | None = None
     rows_changed: int | None = None
+
+
+class DatabaseFile(_Model):
+    """A file of a database. ``url`` is a signed link that expires 3 hours after it was made. A lookup always
+    returns it; an upload returns ``None`` when the link couldn't be made, and a later lookup gets it."""
+
+    file_id: str
+    name: str
+    content_type: str | None = None
+    size_bytes: int
+    url: str | None = None
+
+
+class DatabaseFilesResponse(_Model):
+    """The requested files the database lists; an ID it doesn't list is left out."""
+
+    files: list[DatabaseFile] = Field(default_factory=list)
