@@ -587,3 +587,53 @@ def test_auth_failure_without_rotation_is_not_retried(gumcp_env: None) -> None:
 
     assert result.status == "unauthenticated"
     assert call_count["n"] == 1  # no blind retry loop
+
+
+@pytest.fixture
+def held_script(gumcp_env: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    credentials_file = tmp_path / ".gumcp_env"
+    monkeypatch.setenv("GUMCP_CONFIG", json.dumps({"credentials_file": str(credentials_file)}))
+    monkeypatch.setattr("gumloop._gumcp_transport._APPROVAL_POLL_SECONDS", 0)
+    return credentials_file
+
+
+def _run_held_call(steps: list[Any], credentials_file: Path) -> tuple[Any, list[str]]:
+    tokens: list[str] = []
+
+    def _factory(**kwargs: Any) -> Any:
+        async def _call_tool(name: str, arguments: dict[str, Any]) -> list[str]:
+            assert kwargs["config"]["can_wait"] is True
+            tokens.append(kwargs["access_token"])
+            step = steps[len(tokens) - 1]
+            if len(tokens) == 2:
+                credentials_file.write_text("export GUMCP_ACCESS_TOKEN='renewed token'\n")
+            if isinstance(step, Exception):
+                raise step
+            return [step]
+
+        client = MagicMock()
+        client.call_tool = _call_tool
+        client.close = AsyncMock()
+        return client
+
+    with patch("gumloop._gumcp_transport._import_async_client", return_value=_factory):
+        with Gumloop(access_token="http-token") as client:
+            return client.mcp.execute("gsheets", "add_row", {"row": 1}).results[0], tokens
+
+
+def _approval_pending() -> Exception:
+    return type("ToolResultError", (Exception,), {})(json.dumps({"error": "approval_pending"}))
+
+
+def test_a_held_call_is_repeated_until_the_renewed_credentials_answer_it(held_script: Path) -> None:
+    result, tokens = _run_held_call([_approval_pending(), ConnectionError("cut while frozen"), "added"], held_script)
+
+    assert result.status == "success"
+    assert tokens == ["gumcp-token-1", "gumcp-token-1", "renewed token"]
+
+
+def test_a_call_that_fails_after_its_approval_is_not_repeated(held_script: Path) -> None:
+    result, tokens = _run_held_call([_approval_pending(), _approval_pending(), ConnectionError("cut")], held_script)
+
+    assert result.status == "error"
+    assert tokens == ["gumcp-token-1", "gumcp-token-1", "renewed token"]

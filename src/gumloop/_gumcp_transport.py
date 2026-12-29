@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import threading
 from collections.abc import Sequence
 from concurrent.futures import TimeoutError as FutureTimeoutError
@@ -32,6 +33,9 @@ logger = logging.getLogger(__name__)
 _MAX_BATCH = 5
 _HTTP_STATUS_RE = re.compile(r"HTTP\s+(\d{3})")
 _LIVENESS_POLL_SECONDS = 1.0
+_APPROVAL_POLL_SECONDS = 3.0
+_APPROVAL_MAX_FAILURES = 40
+_APPROVAL_PENDING = "approval_pending"
 
 
 def gumcp_env_ready() -> bool:
@@ -66,7 +70,31 @@ def _load_config() -> dict[str, Any]:
             parsed["server_routes"] = json.loads(Path(routes_file).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             logger.warning("unreadable server_routes_file %s; routed servers unavailable", routes_file)
+    if parsed.get("credentials_file"):
+        parsed["can_wait"] = True
     return parsed
+
+
+def _reload_credentials() -> None:
+    try:
+        credentials_file = json.loads(os.environ.get("GUMCP_CONFIG") or "{}").get("credentials_file")
+        tokens = shlex.split(Path(credentials_file).read_text(encoding="utf-8")) if credentials_file else []
+    except (OSError, ValueError, AttributeError):
+        return
+    for token in tokens:
+        name, separator, value = token.partition("=")
+        if separator and name.startswith(("GUMCP_", "GUMLOOP_")):
+            os.environ[name] = value
+
+
+def _is_approval_pending(exc: BaseException) -> bool:
+    if type(exc).__name__ != "ToolResultError":
+        return False
+    try:
+        details = json.loads(str(exc))
+    except ValueError:
+        return False
+    return isinstance(details, dict) and details.get("error") == _APPROVAL_PENDING
 
 
 def _routes_file_mtime() -> float:
@@ -150,6 +178,18 @@ def _map_exception(exc: BaseException, *, ref: str, server_id: str, tool_name: s
     message = str(exc)
     lower = message.lower()
     exc_name = type(exc).__name__
+
+    if _is_approval_pending(exc):
+        return _error_result(
+            ref=ref,
+            server_id=server_id,
+            tool_name=tool_name,
+            status="error",
+            code=_APPROVAL_PENDING,
+            message=f"{tool_name} on {server_id} is waiting for a person's approval.",
+            error_type="permission_error",
+            details={"server_id": server_id, "tool_name": tool_name},
+        )
 
     if "credentials_not_found" in message or "authentication required" in lower:
         return _error_result(
@@ -334,6 +374,29 @@ class GumcpTransport:
         *,
         ref: str | None = None,
         fallback_ref: str = "0",
+    ) -> McpToolCallResult:
+        unanswered: tuple[str, str, str, float] | None = None
+        failures = 0
+        while True:
+            sent_with = self._current_fingerprint()
+            result = await self._send_one(server_id, tool_name, arguments, ref=ref, fallback_ref=fallback_ref)
+            if (result.error or {}).get("code") == _APPROVAL_PENDING:
+                unanswered, failures = sent_with, 0
+            elif result.status != "success" and sent_with == unanswered and failures < _APPROVAL_MAX_FAILURES:
+                failures += 1
+            else:
+                return result
+            await asyncio.sleep(_APPROVAL_POLL_SECONDS)
+            _reload_credentials()
+
+    async def _send_one(
+        self,
+        server_id: str,
+        tool_name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        ref: str | None = None,
+        fallback_ref: str = "0",
         _retried: bool = False,
     ) -> McpToolCallResult:
         result_ref = ref or fallback_ref
@@ -362,7 +425,7 @@ class GumcpTransport:
             if not _retried and result.status == "unauthenticated" and self._current_fingerprint() != self._fingerprint:
                 # Env token rotated mid-flight: rebuild once and retry.
                 await self._close_client()
-                return await self.call_one(
+                return await self._send_one(
                     server_id,
                     tool_name,
                     arguments,
