@@ -952,7 +952,7 @@ class Agents:
     ) -> AgentSlackBotListResponse:
         return AgentSlackBotListResponse.model_validate(
             self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack-bot", params={"page_size": page_size, "cursor": cursor}
+                f"agents/{path_id(agent_id)}/slack-bots", params={"page_size": page_size, "cursor": cursor}
             )
         )
 
@@ -961,7 +961,7 @@ class Agents:
     ) -> AgentSlackBotOptionListResponse:
         return AgentSlackBotOptionListResponse.model_validate(
             self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack-bot/available",
+                f"agents/{path_id(agent_id)}/slack-bots/available",
                 params={"page_size": page_size, "cursor": cursor},
             )
         )
@@ -971,7 +971,7 @@ class Agents:
     ) -> AgentSlackBotAccountListResponse:
         return AgentSlackBotAccountListResponse.model_validate(
             self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack-bot/accounts",
+                f"agents/{path_id(agent_id)}/slack-bots/accounts",
                 params={"page_size": page_size, "cursor": cursor},
             )
         )
@@ -986,13 +986,13 @@ class Agents:
         if not body.get("id"):
             body["id"] = str(uuid4())
         return AgentSlackBotInstall.model_validate(
-            self._client.post(f"agents/{path_id(agent_id)}/channels/slack-bot", json=body)
+            self._client.post(f"agents/{path_id(agent_id)}/slack-bots", json=body)
         )
 
     def install_slack_bot(self, agent_id: str, bot_id: str, *, team_id: str | None = None) -> AgentSlackBotInstall:
         return AgentSlackBotInstall.model_validate(
             self._client.post(
-                f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}/install",
+                f"agents/{path_id(agent_id)}/slack-bots/{path_id(bot_id)}/install",
                 json=without_none({"team_id": team_id}),
             )
         )
@@ -1889,7 +1889,7 @@ class AsyncAgents:
     ) -> AgentSlackBotListResponse:
         return AgentSlackBotListResponse.model_validate(
             await self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack-bot", params={"page_size": page_size, "cursor": cursor}
+                f"agents/{path_id(agent_id)}/slack-bots", params={"page_size": page_size, "cursor": cursor}
             )
         )
 
@@ -1898,7 +1898,7 @@ class AsyncAgents:
     ) -> AgentSlackBotOptionListResponse:
         return AgentSlackBotOptionListResponse.model_validate(
             await self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack-bot/available",
+                f"agents/{path_id(agent_id)}/slack-bots/available",
                 params={"page_size": page_size, "cursor": cursor},
             )
         )
@@ -1908,7 +1908,7 @@ class AsyncAgents:
     ) -> AgentSlackBotAccountListResponse:
         return AgentSlackBotAccountListResponse.model_validate(
             await self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack-bot/accounts",
+                f"agents/{path_id(agent_id)}/slack-bots/accounts",
                 params={"page_size": page_size, "cursor": cursor},
             )
         )
@@ -1923,7 +1923,7 @@ class AsyncAgents:
         if not body.get("id"):
             body["id"] = str(uuid4())
         return AgentSlackBotInstall.model_validate(
-            await self._client.post(f"agents/{path_id(agent_id)}/channels/slack-bot", json=body)
+            await self._client.post(f"agents/{path_id(agent_id)}/slack-bots", json=body)
         )
 
     async def install_slack_bot(
@@ -1931,7 +1931,7 @@ class AsyncAgents:
     ) -> AgentSlackBotInstall:
         return AgentSlackBotInstall.model_validate(
             await self._client.post(
-                f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}/install",
+                f"agents/{path_id(agent_id)}/slack-bots/{path_id(bot_id)}/install",
                 json=without_none({"team_id": team_id}),
             )
         )

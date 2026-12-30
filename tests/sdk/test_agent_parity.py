@@ -112,11 +112,12 @@ def test_session_create_always_names_the_session_and_keeps_the_callers_id(asynch
 
 @pytest.mark.parametrize("asynchronous", [False, True])
 @respx.mock
-def test_a_channel_is_set_and_removed_at_its_kind_and_id(asynchronous: bool) -> None:
+def test_a_channel_is_set_and_removed_at_the_kind_the_list_answers(asynchronous: bool) -> None:
     single = respx.put(f"{AGENT_URL}/channels/email").respond(200, json=CHANNEL)
-    listed = respx.put(f"{AGENT_URL}/channels/slack-bot/bot_1").respond(200, json=CHANNEL)
+    listed = respx.put(f"{AGENT_URL}/channels/slack_bot/bot_1").respond(200, json=CHANNEL)
     removed_single = respx.delete(f"{AGENT_URL}/channels/hosting").respond(200, json=CHANNEL)
-    removed_listed = respx.delete(f"{AGENT_URL}/channels/slack/C1").respond(200, json=CHANNEL)
+    removed_listed = respx.delete(f"{AGENT_URL}/channels/slack_bot/bot_1").respond(200, json=CHANNEL)
+    respx.get(f"{AGENT_URL}/channels").respond(200, json={"data": [CHANNEL]})
 
     _call(lambda c: c.agents.set_channel("agent_1", AgentChannelKind.EMAIL, alias="help"), asynchronous=asynchronous)
     _call(
@@ -124,7 +125,8 @@ def test_a_channel_is_set_and_removed_at_its_kind_and_id(asynchronous: bool) -> 
         asynchronous=asynchronous,
     )
     _call(lambda c: c.agents.remove_channel("agent_1", AgentChannelKind.HOSTING), asynchronous=asynchronous)
-    _call(lambda c: c.agents.remove_channel("agent_1", "slack", "C1"), asynchronous=asynchronous)
+    channel = _call(lambda c: c.agents.list_channels("agent_1"), asynchronous=asynchronous).data[0]
+    _call(lambda c: c.agents.remove_channel("agent_1", channel.type, channel.id), asynchronous=asynchronous)
 
     assert request_json(single.calls[0].request) == {"alias": "help"}
     assert request_json(listed.calls[0].request) == {"is_default": True}

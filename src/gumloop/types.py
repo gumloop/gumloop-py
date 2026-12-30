@@ -779,12 +779,21 @@ class AgentChannelKind(str, Enum):
     HOSTING = "hosting"
     IMESSAGE = "imessage"
     SLACK = "slack"
-    SLACK_BOT = "slack-bot"
+    SLACK_BOT = "slack_bot"
     TEAMS = "teams"
 
 
 class AgentChannel(_Model):
-    type: str
+    type: AgentChannelKind | str
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _known_kind(cls, value: Any) -> Any:
+        try:
+            return AgentChannelKind(value)
+        except ValueError:
+            return value
+
     id: str | None = None
     name: str | None = None
     address: str | None = None

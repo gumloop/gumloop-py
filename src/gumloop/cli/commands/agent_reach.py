@@ -283,7 +283,7 @@ def list_channels(
     epilog=(
         "Examples:\n  gumloop agents channels set agent_abc email --alias support\n"
         "  gumloop agents channels set agent_abc slack C0123456789\n"
-        "  gumloop agents channels set agent_abc slack-bot bot_123 --default"
+        "  gumloop agents channels set agent_abc slack_bot bot_123 --default"
     ),
 )
 def set_channel(
@@ -295,7 +295,7 @@ def set_channel(
     account_id: AccountId = None,
     account_team_id: AccountTeamId = None,
     default: Annotated[
-        bool | None, typer.Option("--default/--not-default", help="For slack-bot: use this bot when the agent posts.")
+        bool | None, typer.Option("--default/--not-default", help="For slack_bot: use this bot when the agent posts.")
     ] = None,
     yes: Yes = False,
     json_output: JsonOutput = False,

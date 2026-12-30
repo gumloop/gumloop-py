@@ -54,7 +54,7 @@ If it fails with an authentication error:
 | `gumloop agents triggers shared\|subscribe\|invites\|invite` | Use a trigger someone shares, or invite people to one |
 | `gumloop agents triggers run\|share\|unshare\|copies` | Run a trigger now, or share your own |
 | `gumloop agents connections\|env\|registry\|reports\|service-account\|session-visibility\|user-settings` | See and change how an agent is set up |
-| `gumloop agents slack-bots` | Create and install an agent's own Slack bot; connect it with `agents channels set <agent_id> slack-bot <bot_id>` |
+| `gumloop agents slack-bots` | Create and install an agent's own Slack bot; connect it with `agents channels set <agent_id> slack_bot <bot_id>` |
 | `gumloop agents pulse` | Gumball's brief, updates and suggested actions |
 | `gumloop agents wiki query\|delete-fact` | Read or delete what an agent has learned |
 | `gumloop models list\|route` | List available models; ask Gumloop Chew which of your models should run a task |
