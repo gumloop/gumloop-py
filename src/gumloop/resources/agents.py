@@ -52,6 +52,7 @@ from gumloop.types import AgentPerformance
 from gumloop.types import AgentReflection
 from gumloop.types import AgentReflectionApproval
 from gumloop.types import AgentReflectionListResponse
+from gumloop.types import AgentReflectionStats
 from gumloop.types import AgentRegistryResponse
 from gumloop.types import AgentResponse
 from gumloop.types import AgentScheduledReport
@@ -59,6 +60,7 @@ from gumloop.types import AgentScheduledReportTestResponse
 from gumloop.types import AgentScheduledReportUpdateRequest
 from gumloop.types import AgentServiceAccountExecutionResponse
 from gumloop.types import AgentSessionVisibilityResponse
+from gumloop.types import AgentSettingOptions
 from gumloop.types import AgentSkillsResponse
 from gumloop.types import AgentSlackBotAccountListResponse
 from gumloop.types import AgentSlackBotCreateRequest
@@ -603,6 +605,14 @@ class Agents:
         return AgentCreditSource.model_validate(
             self._client.put(f"agents/{path_id(agent_id)}/credits/source", json={"source": source})
         )
+
+    def get_setting_options(self, *, agent_id: str | None = None) -> AgentSettingOptions:
+        return AgentSettingOptions.model_validate(
+            self._client.get("agent-setting-options", params={"agent_id": agent_id})
+        )
+
+    def get_reflection_stats(self, agent_id: str) -> AgentReflectionStats:
+        return AgentReflectionStats.model_validate(self._client.get(f"agents/{path_id(agent_id)}/reflections/stats"))
 
     def list_reflections(
         self,
@@ -1529,6 +1539,16 @@ class AsyncAgents:
     async def set_credit_source(self, agent_id: str, source: str | None) -> AgentCreditSource:
         return AgentCreditSource.model_validate(
             await self._client.put(f"agents/{path_id(agent_id)}/credits/source", json={"source": source})
+        )
+
+    async def get_setting_options(self, *, agent_id: str | None = None) -> AgentSettingOptions:
+        return AgentSettingOptions.model_validate(
+            await self._client.get("agent-setting-options", params={"agent_id": agent_id})
+        )
+
+    async def get_reflection_stats(self, agent_id: str) -> AgentReflectionStats:
+        return AgentReflectionStats.model_validate(
+            await self._client.get(f"agents/{path_id(agent_id)}/reflections/stats")
         )
 
     async def list_reflections(

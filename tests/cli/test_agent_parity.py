@@ -120,6 +120,9 @@ def test_answering_no_to_a_server_warning_changes_nothing(
         ["agents", "triggers", "invite", "agent_1", "trigger_1", "ada@example.com"],
         ["agents", "delete-app-rule", "agent_1", "rule_1"],
         ["skills", "deploy", "skill_1", "version_9"],
+        ["requests", "decide", "request_1", "accept"],
+        ["organizations", "session-privacy", "set", "org_1", "own_session"],
+        ["organizations", "agent-registry", "revoke-directory-key", "org_1"],
     ],
 )
 def test_changes_that_widen_reach_are_refused_without_a_yes(

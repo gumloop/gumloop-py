@@ -9,6 +9,7 @@ from gumloop._http import HttpClient
 from gumloop.resources._wire import comma_separated
 from gumloop.resources._wire import path_id
 from gumloop.resources._wire import without_none
+from gumloop.types import GumballBriefResponse
 from gumloop.types import PulseAcceptResponse
 from gumloop.types import PulseAction
 from gumloop.types import PulseActionStatusResponse
@@ -101,6 +102,9 @@ class Pulse:
         return PulseActionStatusResponse.model_validate(
             self._client.post(f"agents/gumball/pulse/actions/{path_id(action_id)}/restore", json={})
         )
+
+    def get_brief(self, brief_id: str) -> GumballBriefResponse:
+        return GumballBriefResponse.model_validate(self._client.get(f"agents/gumball/pulse/briefs/{path_id(brief_id)}"))
 
     def get_settings(self) -> PulseSettingsResponse:
         return PulseSettingsResponse.model_validate(self._client.get("agents/gumball/pulse/settings"))
@@ -195,6 +199,11 @@ class AsyncPulse:
     async def restore_action(self, action_id: str) -> PulseActionStatusResponse:
         return PulseActionStatusResponse.model_validate(
             await self._client.post(f"agents/gumball/pulse/actions/{path_id(action_id)}/restore", json={})
+        )
+
+    async def get_brief(self, brief_id: str) -> GumballBriefResponse:
+        return GumballBriefResponse.model_validate(
+            await self._client.get(f"agents/gumball/pulse/briefs/{path_id(brief_id)}")
         )
 
     async def get_settings(self) -> PulseSettingsResponse:

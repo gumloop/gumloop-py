@@ -260,6 +260,17 @@ def remove_team(
     )
 
 
+@skill_details_app.command("share-targets")
+def list_share_targets(ctx: typer.Context, skill_id: SkillId, json_output: JsonOutput = False) -> None:
+    """List the teams an organization skill can be shared with."""
+    run_command(
+        ctx,
+        lambda client: client.skills.list_share_targets(skill_id),
+        json_output,
+        show_items("id", "name", empty="No teams found.", items=lambda response: response.teams),
+    )
+
+
 def _show_repository_edit(response: SkillRepositoryEditResponse) -> None:
     show_fields("skill_id", "source_id", "branch", "root_path", "path", "commit_sha", "content_hash", "version_id")(
         response

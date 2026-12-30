@@ -50,6 +50,7 @@ gumloop agents credits set-limit <agent_id> <credits> [--json]
 gumloop agents credits set-source <agent_id> user|organization [--json]
 gumloop agents reflections list <agent_id> [--status pending,...] [--limit n] [--cursor c] [--json]
 gumloop agents reflections get|reject <agent_id> <reflection_id> [--json]
+gumloop agents reflections stats <agent_id> [--json]
 gumloop agents reflections approve <agent_id> <reflection_id> [--delegate] [--yes] [--json]
 gumloop agents app-rules <agent_id> [--json]
 gumloop agents create-app-rule <agent_id> --args-json '{...}' [--json]
@@ -122,6 +123,8 @@ gumloop sessions create <agent_id> [--input text | --input-stdin -] [--session-i
 gumloop sessions list <agent_id> [--search text] [--state s] [--type t] [--sort order] [--limit n] [--json]
 gumloop sessions get <session_id> [--json]          # --json returns the full transcript; prints the credit split
 gumloop sessions messages <session_id> [--limit n] [--cursor c] [--json]   # pages a long session
+gumloop sessions histogram <agent_id> [--days n] [--timezone tz] [--json]   # sessions per day, by type
+gumloop sessions stats [--timezone tz] [--json]                            # completed in the last 28 days
 gumloop sessions archive|unarchive <session_id> [--yes] [--json]
 gumloop sessions bulk-archive|bulk-unarchive <session_id>... [--yes] [--json]
 gumloop sessions send <session_id> [--input text | --input-stdin -] [--json]
@@ -231,6 +234,69 @@ gumloop artifacts set-access <artifact_id>
 ```
 
 `artifacts set-access --password-stdin` reads the link password from stdin and sets it before the access change. `--link password` only works after a password is stored.
+
+## Requests, notifications and archived items
+
+```bash
+gumloop requests list [--status pending|resolved|all] [--agent-id id] [--limit n] [--cursor c] [--json]
+gumloop requests get <request_id> [--json]
+gumloop requests recipients <type> [--args-json '{...}'] [--json]   # who can answer, before you send
+gumloop requests pending <type> [--args-json '{...}'] [--json]      # what you already sent for that item
+gumloop requests create <type> --args-json '{...}' [--json]
+gumloop requests decide <request_id> accept|reject|dismiss|withdraw [--args-json '{...}'] [--yes] [--json]
+gumloop requests resend <request_id> [--attempt-id uuid] [--json]
+gumloop requests dismiss-all [--yes] [--json]
+gumloop notifications subscriptions [--group impact_report|evaluation_alert|reflection_report] [--limit n] [--cursor c] [--json]
+gumloop notifications destinations agent|organization|evaluation|trigger|source <item_id> [--group reflection_report] [--json]
+gumloop notifications unsubscribe agent|organization|evaluation|trigger|source <item_id> <group> [--json]
+gumloop archived-items list agents|skills|artifacts|sessions|user_databases
+    [--search q] [--location-id id] [--from time] [--before time] [--limit n] [--cursor c] [--json]
+```
+
+A request's `type` is a public name such as `agent_access`, `session_access`, `skill_access` or `agent_tool_approval`. The JSON for `create`, `recipients` and `pending` holds that type's own fields; for an access request that is `target_id`, `requested_role` and, on `create`, `recipient_user_id` from `recipients`. `decide ... accept` asks first, because it gives what the request asks for. An agent's question is answered with `--args-json '{"values":{"question name":"answer"}}'`.
+
+## Organizations
+
+```bash
+gumloop organizations list [--json]
+gumloop organizations agents <organization_id> [--team id]... [--limit n] [--cursor c] [--json]
+gumloop organizations insights <organization_id> <view> [--args-json '{...}'] [--limit n] [--cursor c] [--json]
+gumloop organizations credit-usage <organization_id> [--search q] [--team id]... [--source user|organization]
+    [--budget capped|uncapped] [--group at_limit|other] [--sort credits_desc|credits_asc] [--limit n] [--cursor c] [--json]
+gumloop organizations agent-defaults get|set-up <organization_id> [--json]
+gumloop organizations agent-defaults set-model <organization_id> --args-json '{"presets":{...}}' [--yes] [--json]
+gumloop organizations agent-defaults delete <organization_id> [--yes] [--json]
+gumloop organizations agent-resources list <organization_id> [--json]
+gumloop organizations agent-resources add|update <organization_id> skill|knowledge_source <resource_id> enforced|default
+    [--args-json '{...}'] [--yes] [--json]
+gumloop organizations agent-resources remove <organization_id> skill|knowledge_source <resource_id> [--yes] [--json]
+gumloop organizations agent-registry get|registries <organization_id> [--json]
+gumloop organizations agent-registry set <organization_id> (--platform p --registry-ref ref | --clear) [--yes] [--json]
+gumloop organizations agent-registry revoke-directory-key <organization_id> [--yes] [--json]
+gumloop organizations channel-access <organization_id> slack|teams [--json]
+gumloop organizations provider-tenants list <organization_id> [--json]
+gumloop organizations provider-tenants add-microsoft <organization_id> [--yes] [--json]
+gumloop organizations provider-tenants remove <organization_id> slack|microsoft <tenant_id> [--yes] [--json]
+gumloop organizations skills list <organization_id> [--search q] [--sort-order o] [--limit n] [--cursor c] [--json]
+gumloop organizations skills create <organization_id> <file>... [--yes] [--json]
+gumloop organizations skills usage <organization_id> [--scope all|hosted] [--timezone tz] [--json]
+gumloop organizations skills default-teams <organization_id> [--json]
+gumloop organizations skills set-default-general-access <organization_id> restricted|organization [--role viewer|use_only] [--yes] [--json]
+gumloop organizations skills set-default-team <organization_id> <team_id> viewer|use_only [--yes] [--json]
+gumloop organizations skills remove-default-team <organization_id> <team_id> [--yes] [--json]
+gumloop organizations session-privacy get <organization_id> [--json]
+gumloop organizations session-privacy set <organization_id> current|own_session [--yes] [--json]
+gumloop organizations reports get <organization_id> organization_impact [--json]
+gumloop organizations reports set <organization_id> organization_impact --args-json '{...}' [--json]
+gumloop organizations reports send-test <organization_id> organization_impact [--cadence weekly|monthly] [--json]
+gumloop organizations evaluation-members|evaluation-builder-sessions <organization_id> [--json]
+gumloop organizations evaluation-agents <organization_id> --owner-id id [--json]
+gumloop organizations set-gumball-name <organization_id> [name] [--yes] [--json]
+gumloop organizations archived-items <organization_id> agents|skills|artifacts|sessions|user_databases
+    [--search q] [--owner-id id] [--location-id id] [--from time] [--before time] [--limit n] [--cursor c] [--json]
+```
+
+`insights` reads one view; `gumloop organizations insights --help` lists them. The JSON holds the view's filters: most take `start_date` and `end_date`, lists go in as JSON lists, and views about one agent or skill take `agent_id` or `skill_id`. Every organization command needs the matching organization permission and answers `organization_permission_required` without it. These routes take a sign-in or a personal API key, not a scoped or team key. The defaults themselves are an agent: `agent-defaults get` answers its id, and `agents get` and `agents update` read and change it.
 
 ## Skill sync
 

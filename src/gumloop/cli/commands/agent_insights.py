@@ -21,6 +21,7 @@ from gumloop.cli.commands._table import format_number
 from gumloop.cli.commands._table import print_line
 from gumloop.cli.commands._table import print_next_cursor
 from gumloop.cli.commands._table import print_rows
+from gumloop.cli.commands._table import show_fields
 from gumloop.cli.errors import exit_with_error
 from gumloop.types import AgentActivityListResponse
 from gumloop.types import AgentPerformance
@@ -306,6 +307,17 @@ def list_reflections(
         lambda client: client.agents.list_reflections(agent_id, status=status, page_size=limit, cursor=cursor),
         json_output,
         _show_reflections,
+    )
+
+
+@reflections_app.command("stats")
+def reflection_stats(ctx: typer.Context, agent_id: AgentId, json_output: JsonOutput = False) -> None:
+    """Count an agent's Reflections by what happened to them, and show when it is reviewed next."""
+    run_command(
+        ctx,
+        lambda client: client.agents.get_reflection_stats(agent_id),
+        json_output,
+        show_fields("pending", "applied", "problem_returned", "rejected", "last_review_at", "next_review_at"),
     )
 
 

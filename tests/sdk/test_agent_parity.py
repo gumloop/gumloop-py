@@ -1,17 +1,14 @@
 from __future__ import annotations
 
-import asyncio
-import inspect
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 import respx
 
-from gumloop import AsyncGumloop
-from gumloop import Gumloop
 from gumloop.types import AgentChannelKind
 from tests.sdk.helpers import API_BASE
+from tests.sdk.helpers import call_client
 from tests.sdk.helpers import request_json
 
 AGENT_URL = f"{API_BASE}/agents/agent_1"
@@ -20,18 +17,6 @@ CREDITS = {"source": "user"}
 CHANNEL = {"type": "slack_bot", "id": "bot_1", "enabled": True}
 TRIGGER = {"trigger": {"id": "trigger_1", "agent_id": "agent_1", "type": "webhook", "enabled": True}}
 SESSION = {"session": {"id": "session_1", "agent_id": "agent_1"}}
-
-
-def _call(operation: Callable[[Any], Any], *, asynchronous: bool) -> Any:
-    if not asynchronous:
-        return operation(Gumloop(access_token="token"))
-
-    async def run() -> Any:
-        async with AsyncGumloop(access_token="token") as client:
-            result = operation(client)
-            return await result if inspect.isawaitable(result) else result
-
-    return asyncio.run(run())
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
@@ -56,6 +41,13 @@ def _call(operation: Callable[[Any], Any], *, asynchronous: bool) -> Any:
         ),
         (lambda c: c.agents.move("agent_1", None), "POST", "/move", AGENT, {"destination_team_id": None}),
         (
+            lambda c: c.agents.move("agent_1", "team_1", skills="share"),
+            "POST",
+            "/move",
+            AGENT,
+            {"destination_team_id": "team_1", "skills": "share"},
+        ),
+        (
             lambda c: c.agents.set_credit_limit("agent_1", None),
             "PUT",
             "/credits/limit",
@@ -63,7 +55,15 @@ def _call(operation: Callable[[Any], Any], *, asynchronous: bool) -> Any:
             {"monthly_credit_limit": None},
         ),
     ],
-    ids=["clear-folder", "omit-others", "clear-trigger-model", "omit-trigger-model", "move-personal", "null-limit"],
+    ids=[
+        "clear-folder",
+        "omit-others",
+        "clear-trigger-model",
+        "omit-trigger-model",
+        "move-personal",
+        "move-with-skills",
+        "null-limit",
+    ],
 )
 @respx.mock
 def test_null_clears_and_left_out_changes_nothing(
@@ -71,7 +71,7 @@ def test_null_clears_and_left_out_changes_nothing(
 ) -> None:
     route = respx.request(method, f"{AGENT_URL}{path}").respond(200, json=answer)
 
-    _call(operation, asynchronous=asynchronous)
+    call_client(operation, asynchronous=asynchronous)
 
     assert request_json(route.calls[0].request) == body
 
@@ -81,8 +81,8 @@ def test_null_clears_and_left_out_changes_nothing(
 def test_confirmed_warnings_travel_in_the_header_only_when_given(asynchronous: bool) -> None:
     route = respx.post(f"{AGENT_URL}/versions/version_9/deploy").respond(200, json=AGENT)
 
-    _call(lambda c: c.agents.deploy_version("agent_1", "version_9"), asynchronous=asynchronous)
-    _call(
+    call_client(lambda c: c.agents.deploy_version("agent_1", "version_9"), asynchronous=asynchronous)
+    call_client(
         lambda c: c.agents.deploy_version("agent_1", "version_9", version=8, confirmed_warnings=["first", "second"]),
         asynchronous=asynchronous,
     )
@@ -100,7 +100,7 @@ def test_session_create_always_names_the_session_and_keeps_the_callers_id(asynch
     route = respx.post(f"{AGENT_URL}/sessions").respond(201, json=SESSION)
 
     for session_id in (None, None, "mine"):
-        _call(
+        call_client(
             lambda c, session_id=session_id: c.sessions.create("agent_1", input="Hi", session_id=session_id),
             asynchronous=asynchronous,
         )
@@ -119,14 +119,16 @@ def test_a_channel_is_set_and_removed_at_the_kind_the_list_answers(asynchronous:
     removed_listed = respx.delete(f"{AGENT_URL}/channels/slack_bot/bot_1").respond(200, json=CHANNEL)
     respx.get(f"{AGENT_URL}/channels").respond(200, json={"data": [CHANNEL]})
 
-    _call(lambda c: c.agents.set_channel("agent_1", AgentChannelKind.EMAIL, alias="help"), asynchronous=asynchronous)
-    _call(
+    call_client(
+        lambda c: c.agents.set_channel("agent_1", AgentChannelKind.EMAIL, alias="help"), asynchronous=asynchronous
+    )
+    call_client(
         lambda c: c.agents.set_channel("agent_1", AgentChannelKind.SLACK_BOT, "bot_1", is_default=True),
         asynchronous=asynchronous,
     )
-    _call(lambda c: c.agents.remove_channel("agent_1", AgentChannelKind.HOSTING), asynchronous=asynchronous)
-    channel = _call(lambda c: c.agents.list_channels("agent_1"), asynchronous=asynchronous).data[0]
-    _call(lambda c: c.agents.remove_channel("agent_1", channel.type, channel.id), asynchronous=asynchronous)
+    call_client(lambda c: c.agents.remove_channel("agent_1", AgentChannelKind.HOSTING), asynchronous=asynchronous)
+    channel = call_client(lambda c: c.agents.list_channels("agent_1"), asynchronous=asynchronous).data[0]
+    call_client(lambda c: c.agents.remove_channel("agent_1", channel.type, channel.id), asynchronous=asynchronous)
 
     assert request_json(single.calls[0].request) == {"alias": "help"}
     assert request_json(listed.calls[0].request) == {"is_default": True}

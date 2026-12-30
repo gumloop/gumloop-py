@@ -15,8 +15,10 @@ from gumloop._http import user_agent
 from gumloop.oauth import OAuth
 from gumloop.resources import MCP
 from gumloop.resources import Agents
+from gumloop.resources import ArchivedItems
 from gumloop.resources import Artifacts
 from gumloop.resources import AsyncAgents
+from gumloop.resources import AsyncArchivedItems
 from gumloop.resources import AsyncArtifacts
 from gumloop.resources import AsyncBrain
 from gumloop.resources import AsyncBrowserProfiles
@@ -28,7 +30,9 @@ from gumloop.resources import AsyncEvaluations
 from gumloop.resources import AsyncFolders
 from gumloop.resources import AsyncMCP
 from gumloop.resources import AsyncModels
+from gumloop.resources import AsyncNotifications
 from gumloop.resources import AsyncOrganizations
+from gumloop.resources import AsyncRequests
 from gumloop.resources import AsyncSavedQueries
 from gumloop.resources import AsyncSessions
 from gumloop.resources import AsyncSkills
@@ -44,7 +48,9 @@ from gumloop.resources import Decisions
 from gumloop.resources import Evaluations
 from gumloop.resources import Folders
 from gumloop.resources import Models
+from gumloop.resources import Notifications
 from gumloop.resources import Organizations
+from gumloop.resources import Requests
 from gumloop.resources import SavedQueries
 from gumloop.resources import Sessions
 from gumloop.resources import Skills
@@ -125,6 +131,9 @@ class Gumloop:
         self.evaluations = Evaluations(self._http)
         self.skills = Skills(self._http)
         self.folders = Folders(self._http)
+        self.requests = Requests(self._http)
+        self.notifications = Notifications(self._http)
+        self.archived_items = ArchivedItems(self._http)
         self.sync = Sync(self._http)
         self.artifacts = Artifacts(self._http)
         self.brain = Brain(self._http)
@@ -198,6 +207,9 @@ class AsyncGumloop:
         self.evaluations = AsyncEvaluations(self._http)
         self.skills = AsyncSkills(self._http)
         self.folders = AsyncFolders(self._http)
+        self.requests = AsyncRequests(self._http)
+        self.notifications = AsyncNotifications(self._http)
+        self.archived_items = AsyncArchivedItems(self._http)
         self.artifacts = AsyncArtifacts(self._http)
         self.brain = AsyncBrain(self._http)
         self.browser_profiles = AsyncBrowserProfiles(self._http)

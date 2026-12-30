@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import asyncio
-import inspect
 from collections.abc import Callable
 from typing import Any
 
@@ -9,9 +7,9 @@ import pytest
 import respx
 
 from gumloop import APIStatusError
-from gumloop import AsyncGumloop
 from gumloop import Gumloop
 from tests.sdk.helpers import API_BASE
+from tests.sdk.helpers import call_client
 from tests.sdk.helpers import request_json
 
 SOURCES_URL = f"{API_BASE}/skill-sources"
@@ -61,18 +59,6 @@ EDIT = {
 }
 PAGE: dict[str, Any] = {"data": [], "page_size": 20, "next_cursor": None, "has_more": False}
 ACCESS = {"access": "restricted", "teams": [{"team_id": "team_1"}]}
-
-
-def _call(operation: Callable[[Any], Any], *, asynchronous: bool) -> Any:
-    if not asynchronous:
-        return operation(Gumloop(access_token="token"))
-
-    async def run() -> Any:
-        async with AsyncGumloop(access_token="token") as client:
-            result = operation(client)
-            return await result if inspect.isawaitable(result) else result
-
-    return asyncio.run(run())
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
@@ -238,7 +224,7 @@ def test_each_skill_source_method_sends_the_route_its_query_and_body(
 ) -> None:
     route = respx.request(method, url).respond(200, json=answer)
 
-    _call(operation, asynchronous=asynchronous)
+    call_client(operation, asynchronous=asynchronous)
 
     request = route.calls[0].request
     assert dict(request.url.params) == query
@@ -250,7 +236,7 @@ def test_each_skill_source_method_sends_the_route_its_query_and_body(
 def test_a_repository_file_is_read_as_bytes_at_its_commit(asynchronous: bool) -> None:
     route = respx.get(f"{API_BASE}/skills/skill_1/repository-edit/files/docs/a%20b.md").respond(200, content=b"text")
 
-    content = _call(
+    content = call_client(
         lambda c: c.skills.get_repository_edit_file("skill_1", "docs/a b.md", commit_sha="a" * 40),
         asynchronous=asynchronous,
     )

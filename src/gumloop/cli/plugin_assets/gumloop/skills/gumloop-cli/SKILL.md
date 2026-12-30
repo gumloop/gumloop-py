@@ -68,6 +68,9 @@ If it fails with an authentication error:
 | `gumloop skills get\|file\|used-by\|move\|promote\|general-access\|teams` | Read a skill, move it, or change which teams and organization can use it |
 | `gumloop skills sources` / `skills repository-edit\|repository-file` | Connect, import, share and disconnect the GitHub sources skills are synced from |
 | `gumloop folders list`, `gumloop organizations agents` | Find folders, and every agent in an organization |
+| `gumloop organizations insights\|credit-usage\|agent-defaults\|agent-resources\|agent-registry\|skills\|session-privacy\|reports` | Read an organization's numbers and manage its settings |
+| `gumloop requests list\|get\|create\|decide\|resend` | Read, send and answer requests, such as asks for access |
+| `gumloop notifications subscriptions\|unsubscribe`, `gumloop archived-items list` | See the reports sent to you, and what was archived |
 | `gumloop artifacts list\|download` | Fetch files produced by agents |
 | `gumloop sync` | Install the org's managed skills onto this machine |
 | `gumloop update` | Update the CLI itself |

@@ -14,7 +14,21 @@ import httpx
 RESOURCES = Path(__file__).resolve().parent.parent / "src" / "gumloop" / "resources"
 DOCS_INDEX = "https://docs.gumloop.com/llms.txt"
 API_PREFIX = "/api/v1"
-TOPICS = frozenset({"agents", "sessions", "skills", "triggers", "folders", "skill-sources"})
+TOPICS = frozenset(
+    {
+        "agents",
+        "sessions",
+        "skills",
+        "triggers",
+        "folders",
+        "skill-sources",
+        "agent-setting-options",
+        "requests",
+        "notifications",
+        "archived-items",
+        "organizations",
+    }
+)
 HTTP_METHODS = frozenset({"get", "post", "put", "patch", "delete"})
 FETCH_ATTEMPTS = 3
 
@@ -22,14 +36,21 @@ Route = tuple[str, str]
 
 BUILT_IN_AGENT = "sessions.create and sessions.stream take gumball and analytics as the agent id."
 SYNC_ONLY = "Managed skill sync runs from the CLI, so client.sync exists only on Gumloop."
+CREDIT_CAPS = "Credit caps for roles and usage tiers are set in the app."
+ON_BOTH: dict[Route, str] = {
+    ("POST", "/agents/gumball/sessions"): BUILT_IN_AGENT,
+    ("POST", "/agents/analytics/sessions"): BUILT_IN_AGENT,
+    ("GET", "/organizations/{}/roles/credit-limits"): CREDIT_CAPS,
+    ("GET", "/organizations/{}/roles/{}/credit-limit"): CREDIT_CAPS,
+    ("PUT", "/organizations/{}/roles/{}/credit-limit"): CREDIT_CAPS,
+    ("GET", "/organizations/{}/usage-tiers"): CREDIT_CAPS,
+    ("GET", "/organizations/{}/usage-tiers/{}/credit-limit"): CREDIT_CAPS,
+    ("PUT", "/organizations/{}/usage-tiers/{}/credit-limit"): CREDIT_CAPS,
+}
 NO_METHOD: dict[str, dict[Route, str]] = {
-    "Gumloop": {
-        ("POST", "/agents/gumball/sessions"): BUILT_IN_AGENT,
-        ("POST", "/agents/analytics/sessions"): BUILT_IN_AGENT,
-    },
+    "Gumloop": ON_BOTH,
     "AsyncGumloop": {
-        ("POST", "/agents/gumball/sessions"): BUILT_IN_AGENT,
-        ("POST", "/agents/analytics/sessions"): BUILT_IN_AGENT,
+        **ON_BOTH,
         ("POST", "/skills/sync/plan"): SYNC_ONLY,
         ("POST", "/skills/sync/download"): SYNC_ONLY,
     },

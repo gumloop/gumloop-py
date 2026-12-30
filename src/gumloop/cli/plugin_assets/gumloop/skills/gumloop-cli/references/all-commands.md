@@ -160,6 +160,8 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   List the tool calls an agent made, newest first.
 - `gumloop agents reflections list <agent_id> [--status status]... [--limit limit] [--cursor cursor] [--json]`
   List an agent's Reflections.
+- `gumloop agents reflections stats <agent_id> [--json]`
+  Count an agent's Reflections by what happened to them, and show when it is reviewed next.
 - `gumloop agents reflections get <agent_id> <reflection_id> [--json]`
   Show what a Reflection would change, and why.
 - `gumloop agents reflections approve <agent_id> <reflection_id> [--delegate] [--yes] [--json]`
@@ -202,6 +204,8 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Invite the Gumloop bot to a Slack channel.
 - `gumloop agents channels consent-teams <agent_id> <channel_id> [--yes] [--json]`
   Let an agent use your accounts for everyone in a Microsoft Teams channel.
+- `gumloop agents setting-options [--agent-id agent_id] [--json]`
+  Show the values an agent's settings can take: voices, image models, browser proxies and more.
 - `gumloop agents connections <agent_id> [--json]`
   Show which connectors are ready, with a sign-in link for those that are not.
 - `gumloop agents session-visibility <agent_id> [--json]`
@@ -252,6 +256,8 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Pick up an unfinished install and get its link.
 - `gumloop agents pulse get [--json]`
   Show today's brief, meeting prep and open updates.
+- `gumloop agents pulse brief <brief_id> [--json]`
+  Read one of Gumball's briefs in full.
 - `gumloop agents pulse updates [--status status]... [--type update_type] [--session-id session_id] [--limit limit] [--cursor cursor] [--json]`
   List updates, open ones by default.
 - `gumloop agents pulse change-update <update_id> <status> [--reason closed_reason] [--json]`
@@ -328,6 +334,10 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Reorder queued messages, or move one of them.
 - `gumloop sessions delete <session_id> [--yes] [--json]`
   Delete an incognito session. Archive any other session instead.
+- `gumloop sessions histogram <agent_id> [--days days] [--timezone timezone] [--json]`
+  Count an agent's sessions per day, by type.
+- `gumloop sessions stats [--timezone timezone] [--json]`
+  Count the sessions completed in the last 28 days. Use the global --team-id for a team's.
 - `gumloop sessions subagents <session_id> [--limit limit] [--cursor cursor] [--json]`
   List the subagent sessions a session started.
 - `gumloop sessions artifacts <session_id> [--limit limit] [--cursor cursor] [--json]`
@@ -410,6 +420,8 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Share an organization skill with a team, or change the team's role.
 - `gumloop skills remove-team <skill_id> <team_id> [--yes] [--json]`
   Stop sharing an organization skill with a team.
+- `gumloop skills share-targets <skill_id> [--json]`
+  List the teams an organization skill can be shared with.
 - `gumloop skills repository-edit <skill_id> [--json]`
   Show where a synced skill lives in GitHub, its files there and whether Gumloop can save to it.
 - `gumloop skills repository-file <skill_id> <filename> --commit-sha commit_sha [-o output]`
@@ -558,3 +570,106 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   List organizations (personal API key or OAuth; team keys are unsupported).
 - `gumloop organizations agents <organization_id> [--team teams]... [--limit limit] [--cursor cursor] [--json]`
   List every agent in an organization.
+- `gumloop organizations insights <organization_id> <view> [--args-json args_json] [--args-file args_file] [--args args] [--limit limit] [--cursor cursor] [--json]`
+  Read one view of the organization's numbers. The JSON holds the view's filters.
+- `gumloop organizations credit-usage <organization_id> [--search search] [--team teams]... [--source source] [--budget budget] [--group group] [--sort sort] [--limit limit] [--cursor cursor] [--json]`
+  List every agent's credits, its monthly limit and who owns it.
+- `gumloop organizations evaluation-members <organization_id> [--json]`
+  List the members an organization evaluation can cover.
+- `gumloop organizations evaluation-agents <organization_id> --owner-id owner_id [--json]`
+  List the agents of one team or member an organization evaluation can cover.
+- `gumloop organizations evaluation-builder-sessions <organization_id> [--limit limit] [--cursor cursor] [--json]`
+  List your sessions with the evaluation builder.
+- `gumloop organizations set-gumball-name <organization_id> [<display_name>] [--yes] [--json]`
+  Rename Gumball for everyone in the organization.
+- `gumloop organizations channel-access <organization_id> <channel> [--json]`
+  Show whether agents can be used from Slack or Teams without a linked person.
+- `gumloop organizations archived-items <organization_id> <item_type> [--search search] [--location-id location_id] [--owner-id owner_id] [--from archived_from] [--before archived_before] [--limit limit] [--cursor cursor] [--json]`
+  List everything archived in the organization.
+- `gumloop organizations agent-defaults get <organization_id> [--json]`
+  Show the agent that holds the defaults, and the model setup. Read the defaults with agents get.
+- `gumloop organizations agent-defaults set-up <organization_id> [--json]`
+  Create the agent that holds the defaults. Edit the defaults with agents update.
+- `gumloop organizations agent-defaults delete <organization_id> [--yes] [--json]`
+  Remove the organization's agent defaults.
+- `gumloop organizations agent-defaults set-model <organization_id> [--args-json args_json] [--args-file args_file] [--args args] [--yes] [--json]`
+  Set the model new agents start on, and what each model preset means.
+- `gumloop organizations agent-resources list <organization_id> [--json]`
+  List the skills and sources every agent gets.
+- `gumloop organizations agent-resources add <organization_id> <resource_type> <resource_id> <mode> [--args-json args_json] [--args-file args_file] [--args args] [--yes] [--json]`
+  Give every agent a skill or a source. The JSON holds the resource's config, when it takes one.
+- `gumloop organizations agent-resources update <organization_id> <resource_type> <resource_id> <mode> [--args-json args_json] [--args-file args_file] [--args args] [--yes] [--json]`
+  Change how every agent gets a skill or a source. Without JSON the config is cleared.
+- `gumloop organizations agent-resources remove <organization_id> <resource_type> <resource_id> [--yes] [--json]`
+  Stop giving every agent a skill or a source.
+- `gumloop organizations agent-registry get <organization_id> [--json]`
+  Show which registry the organization's agents are published to.
+- `gumloop organizations agent-registry set <organization_id> [--platform platform] [--registry-ref registry_ref] [--clear] [--yes] [--json]`
+  Choose the registry the organization's agents are published to, or clear it.
+- `gumloop organizations agent-registry registries <organization_id> [--platform platform] [--json]`
+  List the registries the organization can publish to.
+- `gumloop organizations agent-registry revoke-directory-key <organization_id> [--yes] [--json]`
+  Revoke the key that reads the organization's agent directory.
+- `gumloop organizations provider-tenants list <organization_id> [--json]`
+  List the Slack workspaces and Microsoft tenants agents may be used from.
+- `gumloop organizations provider-tenants add-microsoft <organization_id> [--yes] [--json]`
+  Let agents be used from the Microsoft tenant your connected Microsoft account belongs to.
+- `gumloop organizations provider-tenants remove <organization_id> <provider> <provider_tenant_id> [--yes] [--json]`
+  Stop agents from being used from a Slack workspace or a Microsoft tenant.
+- `gumloop organizations skills list <organization_id> [--search search] [--sort-order sort_order] [--limit limit] [--cursor cursor] [--json]`
+  List the skills the organization keeps in Gumloop.
+- `gumloop organizations skills create <organization_id> <files>... [--yes] [--json]`
+  Upload files as a new organization skill. It starts with the default access.
+- `gumloop organizations skills usage <organization_id> [--scope scope] [--timezone chart_timezone] [--json]`
+  Show how often the organization's skills ran.
+- `gumloop organizations skills default-teams <organization_id> [--json]`
+  List the teams a new organization skill is shared with.
+- `gumloop organizations skills set-default-general-access <organization_id> <access> [--role role] [--yes] [--json]`
+  Choose whether a new organization skill is open to everyone in the organization.
+- `gumloop organizations skills set-default-team <organization_id> <team_id> <role> [--yes] [--json]`
+  Share new organization skills with a team, or change the team's role.
+- `gumloop organizations skills remove-default-team <organization_id> <team_id> [--yes] [--json]`
+  Stop sharing new organization skills with a team.
+- `gumloop organizations session-privacy get <organization_id> [--json]`
+  Show whether members see only their own sessions.
+- `gumloop organizations session-privacy set <organization_id> <mode> [--yes] [--json]`
+  Choose who sees sessions in the organization.
+- `gumloop organizations reports get <organization_id> <report_type> [--json]`
+  Show whether a report is on, how often it is sent and to whom.
+- `gumloop organizations reports set <organization_id> <report_type> [--args-json args_json] [--args-file args_file] [--args args] [--json]`
+  Replace a report's cadence, on or off state and destinations.
+- `gumloop organizations reports send-test <organization_id> <report_type> [--cadence cadence] [--json]`
+  Send yourself a test of a report.
+
+## requests
+
+- `gumloop requests list [--status status] [--agent-id agent_id] [--limit limit] [--cursor cursor] [--json]`
+  List the requests waiting on you, or the ones already answered.
+- `gumloop requests pending <request_type> [--args-json args_json] [--args-file args_file] [--args args] [--json]`
+  List the requests you sent for one item that are still waiting. The JSON holds the type's lookup fields.
+- `gumloop requests recipients <request_type> [--args-json args_json] [--args-file args_file] [--args args] [--json]`
+  Show who can answer a request before you send it. The JSON holds the type's lookup fields.
+- `gumloop requests get <request_id> [--json]`
+  Show one request and what you can do with it.
+- `gumloop requests create <request_type> [--args-json args_json] [--args-file args_file] [--args args] [--json]`
+  Send a request. The JSON holds the type's own fields.
+- `gumloop requests dismiss-all [--yes] [--json]`
+  Dismiss every request waiting on you.
+- `gumloop requests resend <request_id> [--attempt-id attempt_id] [--json]`
+  Send a request you made again.
+- `gumloop requests decide <request_id> <action> [--args-json args_json] [--args-file args_file] [--args args] [--yes] [--json]`
+  Accept, reject, dismiss or withdraw a request. The JSON holds the answer, for the types that take one.
+
+## notifications
+
+- `gumloop notifications destinations <item_type> <item_id> [--group group] [--json]`
+  Show where an item's notifications are sent.
+- `gumloop notifications subscriptions [--group group] [--limit limit] [--cursor cursor] [--json]`
+  List everything that sends you a report.
+- `gumloop notifications unsubscribe <item_type> <item_id> <group> [--json]`
+  Stop a report from being sent to you.
+
+## archived-items
+
+- `gumloop archived-items list <item_type> [--search search] [--location-id location_id] [--from archived_from] [--before archived_before] [--limit limit] [--cursor cursor] [--json]`
+  List the items you archived or may bring back.

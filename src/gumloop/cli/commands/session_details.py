@@ -11,12 +11,16 @@ from gumloop.cli.commands._run import JsonOutput
 from gumloop.cli.commands._run import Limit
 from gumloop.cli.commands._run import run_command
 from gumloop.cli.commands._run import run_confirmed_command
+from gumloop.cli.commands._table import print_items
 from gumloop.cli.commands._table import print_line
 from gumloop.cli.commands._table import show_fields
 from gumloop.cli.commands._table import show_items
 from gumloop.cli.commands.session_queue import queue_app
+from gumloop.cli.context import CliContext
 from gumloop.cli.errors import exit_with_error
+from gumloop.types import AgentSessionHistogram
 from gumloop.types import SessionEvaluationResponse
+from gumloop.types import SessionStats
 
 session_details_app = typer.Typer()
 SessionId = Annotated[str, typer.Argument(help="Session id.")]
@@ -34,6 +38,49 @@ def delete_session(
         yes=yes,
         json_output=json_output,
         show=lambda _: print_line(f"Deleted session {session_id}."),
+    )
+
+
+Timezone = Annotated[str | None, typer.Option("--timezone", help="IANA timezone for the days. Defaults to UTC.")]
+
+
+def _show_histogram(response: AgentSessionHistogram) -> None:
+    print_line(f"{response.starts_at} to {response.ends_at}")
+    print_items(response.days, ["starts_at", "total", "by_type"], empty="No days found.")
+
+
+def _show_stats(response: SessionStats) -> None:
+    show_fields("completed", "completed_per_week", "recurring_triggers")(response)
+    show_fields("start_date", "end_date", "timezone")(response.window)
+    print_items(response.weekly, ["start_date", "completed"], empty="No weeks found.")
+
+
+@session_details_app.command("histogram", epilog="Example:\n  gumloop sessions histogram agent_abc --days 7")
+def session_histogram(
+    ctx: typer.Context,
+    agent_id: Annotated[str, typer.Argument(help="Agent id.")],
+    days: Annotated[int | None, typer.Option("--days", help="How many days back. Defaults to 31.")] = None,
+    timezone: Timezone = None,
+    json_output: JsonOutput = False,
+) -> None:
+    """Count an agent's sessions per day, by type."""
+    run_command(
+        ctx,
+        lambda client: client.sessions.get_histogram(agent_id, days=days, timezone=timezone),
+        json_output,
+        _show_histogram,
+    )
+
+
+@session_details_app.command("stats")
+def session_stats(ctx: typer.Context, timezone: Timezone = None, json_output: JsonOutput = False) -> None:
+    """Count the sessions completed in the last 28 days. Use the global --team-id for a team's."""
+    cli: CliContext = ctx.obj
+    run_command(
+        ctx,
+        lambda client: client.sessions.get_stats(team_id=cli.effective_team_id, timezone=timezone),
+        json_output,
+        _show_stats,
     )
 
 

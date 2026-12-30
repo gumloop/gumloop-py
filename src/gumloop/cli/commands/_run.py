@@ -81,6 +81,20 @@ def run_reviewed_command(
     _print_response(response, json_output, show)
 
 
+def run_done_command(
+    ctx: typer.Context, operation: Callable[[Gumloop], None], json_output: bool, *, done: str, result: dict[str, Any]
+) -> None:
+    cli: CliContext = ctx.obj
+    try:
+        cli.call_with_refresh(operation)
+    except (GumloopError, ValidationError, httpx.HTTPError) as error:
+        exit_with_error(error, json_output=json_output)
+    if json_output:
+        print_json(result)
+    else:
+        console.print(done, markup=False, highlight=False)
+
+
 def _print_response(response: T, json_output: bool, show: Callable[[T], None] | None) -> None:
     if json_output:
         print_json(response)

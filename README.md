@@ -96,6 +96,8 @@ gumloop sessions list agent_abc --sort credits_desc                  # what each
 gumloop sessions get session_abc                                     # and where the credits went
 gumloop agents reflections list agent_abc --status pending
 gumloop agents channels list agent_abc
+gumloop requests list                                               # what is waiting on you
+gumloop organizations insights org_abc agents --args-json '{"start_date":"2026-12-01","end_date":"2026-12-30"}'
 gumloop sessions archive session_abc
 ```
 
@@ -193,7 +195,7 @@ gumloop teams list --json
 gumloop organizations list --json
 ```
 
-Use a returned team ID with the global `--team-id` option. These commands list memberships; organization administration remains outside this command group. Team-key `teams list` requires `--team-id` and returns only that team. `organizations list` requires a personal API key or OAuth; team keys are unsupported.
+Use a returned team ID with the global `--team-id` option. These commands list memberships. `gumloop organizations` also reads an organization's numbers and manages the settings listed in [client capabilities](docs/client-capabilities.md); memberships, roles and credit caps stay in the app. Team-key `teams list` requires `--team-id` and returns only that team. `organizations list` requires a personal API key or OAuth; team keys are unsupported.
 
 Team (workspace) API keys are scoped to a single team, and a request made with
 one acts as the team, not as a member: every member can copy the key, so it

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import date
 from typing import Any
@@ -26,6 +27,13 @@ def comma_separated(values: str | Sequence[str] | None) -> str | None:
 
 def iso_date(value: str | date | None) -> str | None:
     return value.isoformat() if isinstance(value, date) else value
+
+
+def query_values(filters: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        name: comma_separated(value) if isinstance(value, (list, tuple)) else iso_date(value)
+        for name, value in filters.items()
+    }
 
 
 def confirmation_headers(confirmed_warnings: str | Sequence[str] | None) -> dict[str, str] | None:

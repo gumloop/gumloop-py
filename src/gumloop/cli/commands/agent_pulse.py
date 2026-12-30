@@ -18,6 +18,7 @@ from gumloop.cli.commands._run import run_confirmed_command
 from gumloop.cli.commands._table import print_line
 from gumloop.cli.commands._table import print_next_cursor
 from gumloop.cli.commands._table import show_fields
+from gumloop.types import GumballBriefResponse
 from gumloop.types import PulseFeedResponse
 from gumloop.types import PulseUpdate
 from gumloop.types import PulseUpdateListResponse
@@ -60,6 +61,24 @@ def _show_updates(response: PulseUpdateListResponse) -> None:
 def get_pulse(ctx: typer.Context, json_output: JsonOutput = False) -> None:
     """Show today's brief, meeting prep and open updates."""
     run_command(ctx, lambda client: client.agents.pulse.get(), json_output, _show_feed)
+
+
+def _show_brief(response: GumballBriefResponse) -> None:
+    brief = response.brief
+    show_fields("id", "type", "title", "summary", "session_id", "window_start", "window_end", "created_at")(brief)
+    if brief.document:
+        print_line("")
+        print_line(brief.document)
+
+
+@pulse_app.command("brief")
+def get_brief(
+    ctx: typer.Context,
+    brief_id: Annotated[str, typer.Argument(help="Brief id.")],
+    json_output: JsonOutput = False,
+) -> None:
+    """Read one of Gumball's briefs in full."""
+    run_command(ctx, lambda client: client.agents.pulse.get_brief(brief_id), json_output, _show_brief)
 
 
 @pulse_app.command("updates")

@@ -29,6 +29,7 @@ from gumloop.types import SkillMoveResponse
 from gumloop.types import SkillPromoteResponse
 from gumloop.types import SkillRepositoryEditResponse
 from gumloop.types import SkillResponse
+from gumloop.types import SkillShareTargetsResponse
 from gumloop.types import SkillTeamsResponse
 from gumloop.types import SkillUsedByResponse
 from gumloop.types import SkillVersionListResponse
@@ -271,6 +272,9 @@ class Skills:
             self._client.delete(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}")
         )
 
+    def list_share_targets(self, skill_id: str) -> SkillShareTargetsResponse:
+        return SkillShareTargetsResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/share-targets"))
+
     def get_repository_edit(self, skill_id: str) -> SkillRepositoryEditResponse:
         return SkillRepositoryEditResponse.model_validate(
             self._client.get(f"skills/{path_id(skill_id)}/repository-edit")
@@ -508,6 +512,11 @@ class AsyncSkills:
     async def remove_team(self, skill_id: str, team_id: str) -> SkillTeamsResponse:
         return SkillTeamsResponse.model_validate(
             await self._client.delete(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}")
+        )
+
+    async def list_share_targets(self, skill_id: str) -> SkillShareTargetsResponse:
+        return SkillShareTargetsResponse.model_validate(
+            await self._client.get(f"skills/{path_id(skill_id)}/share-targets")
         )
 
     async def get_repository_edit(self, skill_id: str) -> SkillRepositoryEditResponse:

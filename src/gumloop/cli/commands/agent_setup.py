@@ -54,6 +54,18 @@ show_user_settings = show_items(
 )
 
 
+@agent_setup_app.command("setting-options", epilog="Example:\n  gumloop agents setting-options --agent-id agent_abc")
+def setting_options(
+    ctx: typer.Context,
+    agent_id: Annotated[
+        str | None, typer.Option("--agent-id", help="Read the options as they apply to this agent.")
+    ] = None,
+    json_output: JsonOutput = False,
+) -> None:
+    """Show the values an agent's settings can take: voices, image models, browser proxies and more."""
+    run_command(ctx, lambda client: client.agents.get_setting_options(agent_id=agent_id), json_output)
+
+
 @agent_setup_app.command("connections", epilog="Example:\n  gumloop agents connections agent_abc")
 def connections(ctx: typer.Context, agent_id: AgentId, json_output: JsonOutput = False) -> None:
     """Show which connectors are ready, with a sign-in link for those that are not."""

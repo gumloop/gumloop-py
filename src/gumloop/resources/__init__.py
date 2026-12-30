@@ -4,6 +4,8 @@ from gumloop.resources.agents import Agents
 from gumloop.resources.agents import AsyncAgents
 from gumloop.resources.agents import AsyncModels
 from gumloop.resources.agents import Models
+from gumloop.resources.archived_items import ArchivedItems
+from gumloop.resources.archived_items import AsyncArchivedItems
 from gumloop.resources.artifacts import Artifacts
 from gumloop.resources.artifacts import AsyncArtifacts
 from gumloop.resources.brain import AsyncBrain
@@ -24,8 +26,12 @@ from gumloop.resources.folders import AsyncFolders
 from gumloop.resources.folders import Folders
 from gumloop.resources.mcp import MCP
 from gumloop.resources.mcp import AsyncMCP
+from gumloop.resources.notifications import AsyncNotifications
+from gumloop.resources.notifications import Notifications
 from gumloop.resources.organizations import AsyncOrganizations
 from gumloop.resources.organizations import Organizations
+from gumloop.resources.requests import AsyncRequests
+from gumloop.resources.requests import Requests
 from gumloop.resources.saved_queries import AsyncSavedQueries
 from gumloop.resources.saved_queries import SavedQueries
 from gumloop.resources.sessions import AsyncSessions
@@ -43,8 +49,10 @@ from gumloop.resources.wiki import Wiki
 __all__ = [
     "MCP",
     "Agents",
+    "ArchivedItems",
     "Artifacts",
     "AsyncAgents",
+    "AsyncArchivedItems",
     "AsyncArtifacts",
     "AsyncBrain",
     "AsyncBrowserProfiles",
@@ -56,7 +64,9 @@ __all__ = [
     "AsyncFolders",
     "AsyncMCP",
     "AsyncModels",
+    "AsyncNotifications",
     "AsyncOrganizations",
+    "AsyncRequests",
     "AsyncSavedQueries",
     "AsyncSessions",
     "AsyncSkills",
@@ -70,7 +80,9 @@ __all__ = [
     "Evaluations",
     "Folders",
     "Models",
+    "Notifications",
     "Organizations",
+    "Requests",
     "SavedQueries",
     "Sessions",
     "Skills",

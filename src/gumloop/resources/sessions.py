@@ -18,6 +18,7 @@ from gumloop.resources._wire import confirmation_headers
 from gumloop.resources._wire import id_list
 from gumloop.resources._wire import path_id
 from gumloop.resources._wire import without_none
+from gumloop.types import AgentSessionHistogram
 from gumloop.types import ArchiveResponse
 from gumloop.types import BulkArchiveResponse
 from gumloop.types import ItemAccessChangeResponse
@@ -37,6 +38,7 @@ from gumloop.types import SessionMessageReceipt
 from gumloop.types import SessionQueuedMessageResponse
 from gumloop.types import SessionQueueResponse
 from gumloop.types import SessionResponse
+from gumloop.types import SessionStats
 from gumloop.types import SessionSubagentListResponse
 from gumloop.types import SessionUpdateRequest
 from gumloop.types import StreamEvent
@@ -335,6 +337,20 @@ class Sessions:
 
     def delete(self, session_id: str) -> SessionDeleteResponse:
         return SessionDeleteResponse.model_validate(self._client.delete(f"sessions/{path_id(session_id)}"))
+
+    def get_histogram(
+        self, agent_id: str, *, days: int | None = None, timezone: str | None = None
+    ) -> AgentSessionHistogram:
+        return AgentSessionHistogram.model_validate(
+            self._client.get(
+                f"agents/{path_id(agent_id)}/sessions/histogram", params={"days": days, "timezone": timezone}
+            )
+        )
+
+    def get_stats(self, *, team_id: str | None = None, timezone: str | None = None) -> SessionStats:
+        return SessionStats.model_validate(
+            self._client.get("sessions/stats", params={"team_id": team_id, "timezone": timezone})
+        )
 
     def list_subagents(
         self, session_id: str, *, page_size: int | None = None, cursor: str | None = None
@@ -681,6 +697,20 @@ class AsyncSessions:
 
     async def delete(self, session_id: str) -> SessionDeleteResponse:
         return SessionDeleteResponse.model_validate(await self._client.delete(f"sessions/{path_id(session_id)}"))
+
+    async def get_histogram(
+        self, agent_id: str, *, days: int | None = None, timezone: str | None = None
+    ) -> AgentSessionHistogram:
+        return AgentSessionHistogram.model_validate(
+            await self._client.get(
+                f"agents/{path_id(agent_id)}/sessions/histogram", params={"days": days, "timezone": timezone}
+            )
+        )
+
+    async def get_stats(self, *, team_id: str | None = None, timezone: str | None = None) -> SessionStats:
+        return SessionStats.model_validate(
+            await self._client.get("sessions/stats", params={"team_id": team_id, "timezone": timezone})
+        )
 
     async def list_subagents(
         self, session_id: str, *, page_size: int | None = None, cursor: str | None = None

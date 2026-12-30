@@ -3173,3 +3173,438 @@ class DatabaseFilesResponse(_Model):
     """The requested files the database lists; an ID it doesn't list is left out."""
 
     files: list[DatabaseFile] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Setting options, counts, requests, notifications and archived items
+# ---------------------------------------------------------------------------
+
+
+class AgentSettingOptions(_Model):
+    voice: dict[str, Any] = Field(default_factory=dict)
+    image_models: dict[str, Any] = Field(default_factory=dict)
+    browser_proxy: dict[str, Any] = Field(default_factory=dict)
+    external_harness: dict[str, Any] = Field(default_factory=dict)
+    mid_turn_delivery: dict[str, Any] = Field(default_factory=dict)
+    thread_replies: dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentReflectionStats(_Model):
+    pending: int
+    applied: int
+    problem_returned: int
+    rejected: int
+    last_review_at: str | None = None
+    next_review_at: str | None = None
+
+
+class AgentSessionDayCount(_Model):
+    starts_at: str
+    total: int
+    by_type: dict[str, int] = Field(default_factory=dict)
+
+
+class AgentSessionHistogram(_Model):
+    starts_at: str
+    ends_at: str
+    days: list[AgentSessionDayCount] = Field(default_factory=list)
+
+
+class SessionStatsWindow(_Model):
+    days: int
+    start_date: str
+    end_date: str
+    timezone: str
+
+
+class SessionStatsDay(_Model):
+    date: str
+    completed: int
+
+
+class SessionStatsWeek(_Model):
+    start_date: str
+    completed: int
+
+
+class SessionStats(_Model):
+    window: SessionStatsWindow
+    completed: int
+    completed_per_week: float
+    recurring_triggers: int
+    daily: list[SessionStatsDay] = Field(default_factory=list)
+    weekly: list[SessionStatsWeek] = Field(default_factory=list)
+
+
+class GumballBrief(_Model):
+    id: str
+    type: str | None = None
+    title: str | None = None
+    summary: str | None = None
+    document: str | None = None
+    trigger_id: str | None = None
+    session_id: str | None = None
+    window_start: str | None = None
+    window_end: str | None = None
+    highlights: list[Any] = Field(default_factory=list)
+    citations: list[Any] = Field(default_factory=list)
+    created_at: str | None = None
+
+
+class GumballBriefResponse(_Model):
+    brief: GumballBrief
+
+
+class SkillShareTeam(_Model):
+    id: str
+    name: str | None = None
+
+
+class SkillShareTargetsResponse(_Model):
+    skill_id: str
+    teams: list[SkillShareTeam] = Field(default_factory=list)
+
+
+class RequestPerson(_Model):
+    user_id: str | None = None
+    email: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+
+
+class Request(_Model):
+    id: str
+    type: str
+    status: str
+    resolution_mode: str | None = None
+    url: str | None = None
+    created_at: str | None = None
+    resolved_at: str | None = None
+    expires_at: str | None = None
+    requester: RequestPerson | None = None
+    recipient: dict[str, Any] | None = None
+    recipient_user_id: str | None = None
+    can_decide: bool | None = None
+    can_resend: bool = False
+    available_actions: list[str] | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class RequestResponse(_Model):
+    request: Request
+
+
+class RequestListResponse(_CursorPage):
+    data: list[Request] = Field(default_factory=list)
+    pending_count: int | None = None
+    sent_pending_request_ids: list[str] = Field(default_factory=list)
+
+
+class PendingRequestsResponse(_Model):
+    requests: list[Request] = Field(default_factory=list)
+
+
+class RequestRecipientsResponse(_Model):
+    type: str
+    lookup: dict[str, Any] = Field(default_factory=dict)
+
+
+class RequestCreated(_Model):
+    request_id: str | None = None
+    type: str
+    url: str | None = None
+    manage_url: str | None = None
+    recipient_email: str | None = None
+    email_sent: bool = False
+    reused_pending: bool = False
+
+
+class RequestsDismissed(_Model):
+    dismissed_count: int
+    pending_count: int
+
+
+class RequestResend(_Model):
+    request_id: str
+    attempt_id: str
+
+
+class RequestDecision(_Model):
+    request_id: str
+    status: str
+    outcome: str
+
+
+class NotificationDestinations(_Model):
+    item_type: str
+    item_id: str
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+
+class NotificationSubscription(_Model):
+    item_type: str
+    item_id: str
+    item_name: str | None = None
+    type: str
+    group: str
+    report: dict[str, Any] | None = None
+
+
+class NotificationSubscriptionListResponse(_CursorPage):
+    data: list[NotificationSubscription] = Field(default_factory=list)
+
+
+class ArchivedItemOwner(_Model):
+    id: str
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+
+
+class ArchivedItem(_Model):
+    id: str
+    name: str | None = None
+    location_id: str | None = None
+    owner_id: str | None = None
+    archived_at: str
+    owners: list[ArchivedItemOwner] | None = None
+    icon: dict[str, Any] | None = None
+    agent_id: str | None = None
+
+
+class ArchivedItemListResponse(_CursorPage):
+    data: list[ArchivedItem] = Field(default_factory=list)
+    item_type: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Organization insights and admin settings
+# ---------------------------------------------------------------------------
+
+
+class OrganizationInsightsView(str, Enum):
+    AGENTS = "agents"
+    AGENT_FACETS = "agent-facets"
+    AGENT_HEALTH = "agent-health"
+    AGENT_LINKS = "agent-links"
+    AGENT_FRAME = "agent-frame"
+    AGENT_PEOPLE = "agent-people"
+    AGENT_MODELS = "agent-models"
+    AGENT_TASK_SOURCES = "agent-task-sources"
+    AGENT_DETAIL = "agent-detail"
+    AGENT_USE_CASES = "agent-use-cases"
+    AGENT_CONNECTIONS = "agent-connections"
+    AGENT_SKILLS = "agent-skills"
+    AGENT_MEMBERS = "agent-members"
+    AGENT_COMPARE = "agent-compare"
+    AGENT_SPLITS = "agent-splits"
+    CONNECTOR_AGENTS = "connector-agents"
+    SKILL_ADOPTION = "skill-adoption"
+    SKILL_BREAKDOWN = "skill-breakdown"
+    SKILL_OVERVIEW = "skill-overview"
+    SKILL_DETAIL = "skill-detail"
+    TAG_GROUPS = "tag-groups"
+    TAG_IMPACT_AGENTS = "tag-impact-agents"
+    TAG_IMPACT_SKILLS = "tag-impact-skills"
+    SESSIONS = "sessions"
+    MEMBER_SESSIONS = "member-sessions"
+    MEMBER_SESSION_COUNTS = "member-session-counts"
+    TOP_SESSIONS_BY_INTENT = "top-sessions-by-intent"
+    TAG_HISTORY = "tag-history"
+    TASKS = "tasks"
+    TASK_TYPES = "task-types"
+    TASK_FACETS = "task-facets"
+    TASK_QUALITY = "task-quality"
+    TASK_SLACK_APPS = "task-slack-apps"
+    TASK_SLACK_CHANNELS = "task-slack-channels"
+    TASK_KINDS_OF_WORK = "task-kinds-of-work"
+    TRIGGERS = "triggers"
+    TRIGGER_FACETS = "trigger-facets"
+
+
+class OrganizationInsightsResponse(_CursorPage):
+    view: str
+    data: Any = None
+
+
+class OrganizationAgentCreditUsageOwner(_Model):
+    id: str
+    email: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    profile_picture: str | None = None
+
+
+class OrganizationAgentCreditUsage(_Model):
+    id: str
+    name: str | None = None
+    icon: str | None = None
+    team_id: str | None = None
+    source: str
+    monthly_credit_limit: int | None = None
+    used: int | None = None
+    at_limit: bool = False
+    credits_last_30_days: float = 0
+    owners: list[OrganizationAgentCreditUsageOwner] = Field(default_factory=list)
+
+
+class OrganizationAgentCreditUsageGroup(_Model):
+    items: list[OrganizationAgentCreditUsage] = Field(default_factory=list)
+    next_cursor: str | None = None
+
+
+class OrganizationAgentCreditUsageListResponse(_CursorPage):
+    data: list[OrganizationAgentCreditUsage] = Field(default_factory=list)
+    total_count: int = 0
+    at_limit_count: int = 0
+    at_limit: OrganizationAgentCreditUsageGroup | None = None
+
+
+class OrganizationEvaluationTargetMember(_Model):
+    id: str
+    email: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    profile_picture: str | None = None
+    agent_count: int = 0
+
+
+class OrganizationEvaluationTargetMembersResponse(_Model):
+    members: list[OrganizationEvaluationTargetMember] = Field(default_factory=list)
+
+
+class OrganizationEvaluationTargetAgent(_Model):
+    id: str
+    name: str | None = None
+    icon_url: str | None = None
+    owner_id: str | None = None
+
+
+class OrganizationEvaluationTargetAgentsResponse(_Model):
+    agents: list[OrganizationEvaluationTargetAgent] = Field(default_factory=list)
+
+
+class OrganizationEvaluationBuilderSession(_Model):
+    session_id: str
+    evaluation_id: str
+    name: str | None = None
+
+
+class OrganizationEvaluationBuilderSessionListResponse(_CursorPage):
+    data: list[OrganizationEvaluationBuilderSession] = Field(default_factory=list)
+
+
+class OrganizationAgentDefaultSettings(_Model):
+    agent_id: str | None = None
+    model_setup: dict[str, Any] | None = None
+
+
+class OrganizationAgentDefaultModelRequest(_Model):
+    model_name: str | None = None
+    presets: dict[str, str]
+    preset_settings: dict[str, dict[str, Any]] | None = None
+
+
+class OrganizationGumballDisplayName(_Model):
+    display_name: str | None = None
+
+
+class OrganizationAgentResource(_Model):
+    resource_type: str
+    resource_id: str
+    mode: str
+    config: dict[str, Any] | None = None
+    name: str
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class OrganizationAgentResourcesResponse(_Model):
+    items: list[OrganizationAgentResource] = Field(default_factory=list)
+
+
+class OrganizationAgentRegistry(_Model):
+    platform: str | None = None
+    registry_ref: str | None = None
+    mode: str
+    configured: bool = False
+    has_management_api_token: bool | None = None
+
+
+class OrganizationAgentRegistryOption(_Model):
+    ref: str
+    name: str
+    region: str | None = None
+
+
+class OrganizationAgentRegistryOptionsResponse(_Model):
+    registries: list[OrganizationAgentRegistryOption] = Field(default_factory=list)
+
+
+class OrganizationChannelAccess(_Model):
+    channel: str
+    status: str
+    service_account_configured: bool
+    slack_workspace_configured: bool | None = None
+    teams_tenant_configured: bool | None = None
+
+
+class OrganizationProviderTenant(_Model):
+    provider: str
+    id: str
+    name: str
+    added_at: str | None = None
+    added_by_first_name: str | None = None
+    added_by_last_name: str | None = None
+    added_by_email: str | None = None
+
+
+class OrganizationProviderTenantsResponse(_Model):
+    provider_tenants: list[OrganizationProviderTenant] = Field(default_factory=list)
+
+
+class OrganizationSkillVersion(_Model):
+    id: str
+    created_at: str | None = None
+
+
+class OrganizationSkill(_Model):
+    id: str
+    name: str
+    description: str | None = None
+    icon: str | None = None
+    color: str | None = None
+    published_version: OrganizationSkillVersion
+    access: str
+    role: str | None = None
+    teams: list[SkillShareTeam] = Field(default_factory=list)
+
+
+class OrganizationSkillListResponse(_CursorPage):
+    data: list[OrganizationSkill] = Field(default_factory=list)
+
+
+class OrganizationSkillCreated(_Model):
+    id: str
+    name: str
+    version_id: str
+    version: int
+
+
+class OrganizationSkillsUsage(_Model):
+    timezone: str
+    range_days: int
+    period_start: str
+    period_end: str
+    total_runs: int
+    previous_total_runs: int
+    change_ratio: float | None = None
+    daily: list[SkillSourceUsageDay] = Field(default_factory=list)
+
+
+class OrganizationSkillDefaultTeamsResponse(_Model):
+    organization_id: str
+    teams: list[SkillTeam] = Field(default_factory=list)
+
+
+class OrganizationSessionPrivacy(_Model):
+    mode: str

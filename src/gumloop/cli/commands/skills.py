@@ -44,7 +44,7 @@ skills_app.add_typer(skill_details_app)
 skills_app.add_typer(skill_sources_app, name="sources")
 
 
-def _read_skill_files(files: list[Path]) -> list[SkillFile]:
+def read_skill_files(files: list[Path]) -> list[SkillFile]:
     payload_files: list[SkillFile] = []
     for path in files:
         resolved = path.expanduser()
@@ -147,7 +147,7 @@ def create_skill(
     """Upload one or more files as a new skill."""
     cli: CliContext = ctx.obj
     try:
-        payload_files = _read_skill_files(files)
+        payload_files = read_skill_files(files)
 
         response = cli.call_with_refresh(
             lambda client: client.skills.create(
@@ -199,7 +199,7 @@ def update_skill(
     """Replace the files attached to an existing skill."""
     cli: CliContext = ctx.obj
     try:
-        payload_files = _read_skill_files(files)
+        payload_files = read_skill_files(files)
 
         response = cli.call_with_refresh(
             lambda client: client.skills.update(skill_id, files=payload_files, version=version)

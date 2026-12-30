@@ -17,7 +17,9 @@ from gumloop.cli.context import CliContext
 from gumloop.cli.errors import exit_with_error
 
 teams_app = typer.Typer(help="Find the teams you can access.", no_args_is_help=True)
-organizations_app = typer.Typer(help="Find your organizations.", no_args_is_help=True)
+organizations_app = typer.Typer(
+    help="Find your organizations, read their numbers and manage their settings.", no_args_is_help=True
+)
 folders_app = typer.Typer(help="Find the folders agents and artifacts are filed in.", no_args_is_help=True)
 
 
