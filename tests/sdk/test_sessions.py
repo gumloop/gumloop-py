@@ -87,7 +87,9 @@ def test_sessions_create_with_input(client: Gumloop) -> None:
 
     assert result.session.id == "session_123"
     assert result.queue_position == 1
-    assert request_json(route.calls[0].request) == {"input": "Hello"}
+    body = request_json(route.calls[0].request)
+    assert body.pop("session_id")
+    assert body == {"input": "Hello"}
 
 
 @respx.mock
@@ -101,7 +103,9 @@ def test_sessions_create_request_object_can_be_overridden_by_kwargs(client: Guml
     # decides which of ``input`` / ``message`` to honor.
     client.sessions.create("agent_123", {"input": "Old"}, message="New")
 
-    assert request_json(route.calls[0].request) == {"input": "Old", "message": "New"}
+    body = request_json(route.calls[0].request)
+    assert body.pop("session_id")
+    assert body == {"input": "Old", "message": "New"}
 
 
 @respx.mock
@@ -205,7 +209,9 @@ def test_sessions_create_sends_extra_headers_outside_the_body(client: Gumloop) -
     request = route.calls[0].request
     assert request.headers["X-Gumloop-MCP-Token"] == "jwt"
     assert request.headers["Authorization"] == "Bearer token"
-    assert request_json(request) == {"input": "Hello"}
+    body = request_json(request)
+    assert body.pop("session_id")
+    assert body == {"input": "Hello"}
 
 
 @respx.mock
@@ -225,7 +231,9 @@ def test_sessions_create_with_stream_true_uses_stream_host(client: Gumloop) -> N
         {"type": "message", "stream_cursor": "sid:1"},
         {"type": "finish", "final": True},
     ]
-    assert request_json(route.calls[0].request) == {"input": "Hello", "stream": True}
+    body = request_json(route.calls[0].request)
+    assert body.pop("session_id")
+    assert body == {"input": "Hello", "stream": True}
 
 
 @respx.mock
@@ -329,7 +337,9 @@ def test_async_sessions_stream_methods() -> None:
         ]
         request = create_route.calls[0].request
         assert "team_id" not in request.url.params
-        assert request_json(request) == {"input": "Hello", "stream": True}
+        body = request_json(request)
+        assert body.pop("session_id")
+        assert body == {"input": "Hello", "stream": True}
         assert request.headers["X-Gumloop-MCP-Token"] == "jwt"
 
     asyncio.run(run())

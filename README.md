@@ -71,7 +71,7 @@ gumloop brain search "expense policy"
 
 ## SDK
 
-Agent `create`, `update`, and `attach-mcp-server` accept `--args-file`, `--args-json`, or `--args -` for full SDK configuration; explicit flags override matching JSON fields. This exposes agent metadata/settings and connector account, credential, approval, and restriction settings. `agents set-abilities` updates native abilities from the same JSON inputs. `agents knowledge-sources list|attach|detach`, `agents subagents attach|detach`, `agents triggers list|create|update|delete|webhook-url`, `agents app-rules`, `agents eval-config|set-eval-config|eval-results|eval-result`, and `agents delete` wrap the corresponding SDK operations. Trigger create/update JSON follows the SDK request shape; `{"enabled":false}` pauses a trigger. Webhook URLs contain secrets and are fetched explicitly.
+Agent `create`, `update`, and `attach-mcp-server` accept `--args-file`, `--args-json`, or `--args -` for full SDK configuration; explicit flags override matching JSON fields. This exposes agent metadata/settings and connector account, credential, approval, and restriction settings. `agents set-abilities` updates native abilities from the same JSON inputs. `agents knowledge-sources list|attach|detach`, `agents subagents attach|detach`, `agents triggers list|create|update|delete|webhook-url|shared|subscribe|invites|invite`, `agents app-rules|create-app-rule|update-app-rule|delete-app-rule`, `agents eval-config|set-eval-config|eval-results|eval-result`, and `agents delete` wrap the corresponding SDK operations. Trigger create/update JSON follows the SDK request shape; `{"enabled":false}` pauses a trigger. Webhook URLs contain secrets and are fetched explicitly.
 
 `agents delete` and `agents update --inactive` (or `is_active: false` in `--args-json`, `--args-file` or `--args -`) both remove the agent. You cannot undo either one; only Gumloop support can restore the agent. `--inactive` is not a pause, and `--is-active` cannot bring the agent back: to pause an agent, turn off its triggers. In a terminal both commands say what will happen and ask a yes/no question whose default answer is no; answering no sends nothing. With `--json` or without a terminal (a script, CI, piped input or output) nobody can answer, so the command exits 1 and sends nothing unless you pass `--yes` (`-y`). Scripts that call either command need `--yes` from version 0.5.16 on.
 
@@ -81,7 +81,36 @@ gumloop agents delete agent_abc --yes --json     # no question; required with --
 gumloop agents update agent_abc --inactive --yes
 ```
 
-Every other command that deletes something asks the same way and takes the same `--yes`: `agents triggers delete`, `artifacts delete`, `brain sources delete`, `brain files delete`, `browser profiles delete`, `evaluations delete`, `sessions queue delete`, `skills delete` and, when this computer is linked, `browser proxy unlink`. Scripts that call them need `--yes` from version 0.5.16 on too. `brain sync --prune` does not ask: passing `--prune` is the confirmation.
+Every other command that deletes something asks the same way and takes the same `--yes`: `agents triggers delete`, `agents delete-app-rule`, `artifacts delete`, `brain sources delete`, `brain files delete`, `browser profiles delete`, `evaluations delete`, `sessions queue delete`, `skills delete` and, when this computer is linked, `browser proxy unlink`. Scripts that call them need `--yes` from version 0.5.16 on too. `brain sync --prune` does not ask: passing `--prune` is the confirmation.
+
+Commands that make something live, share it or move it ask the same way: `agents deploy`, `agents move`, `agents set-access`, `agents reflections approve`, `agents triggers invite`, `skills deploy`, and the `agents channels` commands that change a channel. When the server warns that a change affects something else, such as other agents that use the same skill, the command shows the warning and asks before it sends the change. `--yes` accepts that warning too and prints it to stderr.
+
+### Work on an agent from outside the app
+
+```bash
+gumloop agents draft agent_abc --system-prompt-file prompt.md        # the live agent does not change
+gumloop sessions create agent_abc --version-id DRAFT_ID --input 'Try this' --stream
+gumloop agents deploy agent_abc DRAFT_ID                             # or an earlier version, to go back
+gumloop agents performance agent_abc --from 2026-12-01 --to 2026-12-29 --by triggers,models
+gumloop sessions list agent_abc --sort credits_desc                  # what each session cost
+gumloop sessions get session_abc                                     # and where the credits went
+gumloop agents reflections list agent_abc --status pending
+gumloop agents channels list agent_abc
+gumloop sessions archive session_abc
+```
+
+`agents performance` and `sessions get` say when a part is hidden from you. `sessions list` sorts by totals saved with each session, so the order can differ slightly from the credits shown. `sessions create --model`, `--effort` and `--fallback-model` change the model for that session only.
+
+```python
+draft = client.agents.save_draft_version("agent_abc", system_prompt="Be brief.").version
+client.sessions.create("agent_abc", input="Try this", agent_version_id=draft.id)
+client.agents.deploy_version("agent_abc", draft.id)
+
+report = client.agents.get_performance("agent_abc", start_date="2026-12-01", end_date="2026-12-29", by=["triggers"])
+print(report.totals.credits, report.by.get("triggers"), report.hidden)
+```
+
+In `agents.update`, leaving out `folder_id` keeps the folder and `folder_id=None` moves the agent out of it. In `agents.update_trigger`, `model_name=None` and `reasoning_effort=None` go back to the agent's own.
 
 Agent session `create` and `send` accept `--stream`; combine with `--json` for NDJSON events, including cursors and terminal/error events. Reconnect with `gumloop sessions resume SESSION_ID --cursor LAST_STREAM_CURSOR --json` without resending a message. Human streams show text and resume cursors. `sessions create --metadata-json '{"source":"cli"}'` sets session metadata. Without `--stream`, create/send return the immediate session response and execution may continue asynchronously. Read the reply from `session.response` and `session.response_files`. Per message, `message.text` and `message.files` read a message's text and file parts.
 
@@ -324,7 +353,7 @@ gumloop agents triggers runs AGENT_ID TRIGGER_ID --limit 20 --state FAILED --jso
 gumloop agents triggers stats AGENT_ID TRIGGER_ID --json
 ```
 
-This contract does not manage shared trigger templates or instances and does not accept raw internal event JSON. Use OAuth or a personal API key for configuration and inspection.
+`triggers shared` lists triggers other people share on the agent, and `triggers subscribe` makes your own copy of one. This contract does not accept raw internal event JSON. Use OAuth or a personal API key for configuration and inspection.
 
 ### Agent voice sessions
 

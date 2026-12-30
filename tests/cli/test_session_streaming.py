@@ -47,7 +47,7 @@ def test_empty_ordinary_creation_remains_supported(cli_runner: CliRunner) -> Non
     save_credentials(Credentials(api_key="key"))
     result = cli_runner.invoke(app, ["sessions", "create", "agent_1", "--json"])
     assert result.exit_code == 0, result.output
-    assert json.loads(route.calls[0].request.content) == {}
+    assert list(json.loads(route.calls[0].request.content)) == ["session_id"]
 
 
 @pytest.mark.parametrize(
@@ -74,7 +74,9 @@ def test_session_stream_commands_emit_ndjson(cli_runner: CliRunner, command: str
     assert events[0]["stream_cursor"] == "session_1:1"
     assert events[1]["delta"] == "[hello]"
     assert events[-1]["final"] is True
-    assert json.loads(route.calls[0].request.content) == {"input": "Hello", "stream": True}
+    body = json.loads(route.calls[0].request.content)
+    assert bool(body.pop("session_id", None)) == (command == "create")
+    assert body == {"input": "Hello", "stream": True}
 
 
 @respx.mock

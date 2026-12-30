@@ -10,9 +10,15 @@ from pydantic import ValidationError
 from rich.markup import escape as escape_markup
 
 from gumloop import GumloopError
+from gumloop.cli.commands._archive import add_archive_commands
 from gumloop.cli.commands._args_input import resolve_json_args
 from gumloop.cli.commands._confirmation import confirm_or_exit
+from gumloop.cli.commands._run import VersionState
+from gumloop.cli.commands._text_input import resolve_system_prompt
 from gumloop.cli.commands.agent_configuration import configuration_app
+from gumloop.cli.commands.agent_insights import agent_insights_app
+from gumloop.cli.commands.agent_reach import agent_reach_app
+from gumloop.cli.commands.agent_versions import agent_versions_app
 from gumloop.cli.console import console
 from gumloop.cli.console import print_json
 from gumloop.cli.context import CliContext
@@ -21,6 +27,9 @@ from gumloop.types import AgentUpdateRequest
 
 agents_app = typer.Typer(help="Manage Gumloop agents.", no_args_is_help=True, rich_markup_mode="rich")
 agents_app.add_typer(configuration_app)
+agents_app.add_typer(agent_versions_app)
+agents_app.add_typer(agent_insights_app)
+agents_app.add_typer(agent_reach_app)
 
 
 @agents_app.command(
@@ -138,11 +147,17 @@ def get_agent(
 
 @agents_app.command(
     "versions",
-    epilog="Examples:\n  gumloop agents versions agent_abc\n  gumloop agents versions agent_abc --limit 50 --json",
+    epilog=(
+        "Examples:\n"
+        "  gumloop agents versions agent_abc\n"
+        "  gumloop agents versions agent_abc --state draft\n"
+        "  gumloop agents versions agent_abc --limit 50 --json"
+    ),
 )
 def list_agent_versions(
     ctx: typer.Context,
     agent_id: Annotated[str, typer.Argument(help="ID of the agent whose versions should be listed.")],
+    state: VersionState = None,
     limit: Annotated[
         int | None,
         typer.Option("--limit", help="Maximum number of versions to return."),
@@ -162,6 +177,7 @@ def list_agent_versions(
         response = cli.call_with_refresh(
             lambda client: client.agents.list_versions(
                 agent_id,
+                state=state,
                 page_size=limit,
                 cursor=cursor,
                 team_id=cli.effective_team_id,
@@ -177,7 +193,7 @@ def list_agent_versions(
     if not response.versions:
         console.print("No agent versions found.")
     else:
-        console.print("ID", "VERSION", "NAME", "DEPLOYED", "CREATED", sep="\t", soft_wrap=True)
+        console.print("ID", "VERSION", "NAME", "DEPLOYED", "CREATED", "MADE FROM", sep="\t", soft_wrap=True)
         for version in response.versions:
             console.print(
                 version.id,
@@ -185,6 +201,7 @@ def list_agent_versions(
                 version.name,
                 "yes" if version.is_deployed else "no",
                 version.created_at or "",
+                version.base_version_id or "",
                 sep="\t",
                 soft_wrap=True,
             )
@@ -303,14 +320,7 @@ def create_agent(
     try:
         request = resolve_json_args(inline=args_json, file_path=args_file, stdin_marker=args)
         # Resolve --system-prompt vs --system-prompt-file (at most one).
-        if system_prompt is not None and system_prompt_file is not None:
-            raise GumloopError("Pass at most one of --system-prompt or --system-prompt-file.")
-        resolved_prompt = system_prompt
-        if system_prompt_file is not None:
-            try:
-                resolved_prompt = Path(system_prompt_file).expanduser().read_text(encoding="utf-8")
-            except OSError as error:
-                raise GumloopError(f"Could not read {system_prompt_file}: {error.strerror or error}") from error
+        resolved_prompt = resolve_system_prompt(system_prompt, system_prompt_file)
 
         # Resolve --tools-json vs --tools-file (at most one), parse as a top-level array.
         tools: list[dict[str, Any]] | None = None
@@ -426,6 +436,8 @@ def update_agent(
             ),
         ),
     ] = None,
+    folder_id: Annotated[str | None, typer.Option("--folder-id", help="Folder to file the agent in.")] = None,
+    no_folder: Annotated[bool, typer.Option("--no-folder", help="Move the agent out of its folder.")] = False,
     incognito: Annotated[
         bool | None,
         typer.Option(
@@ -458,14 +470,7 @@ def update_agent(
             raise GumloopError(
                 "Change incognito in a separate command, then read the current agent version before a versioned update."
             )
-        if system_prompt is not None and system_prompt_file is not None:
-            raise GumloopError("Pass at most one of --system-prompt or --system-prompt-file.")
-        resolved_prompt = system_prompt
-        if system_prompt_file is not None:
-            try:
-                resolved_prompt = Path(system_prompt_file).expanduser().read_text(encoding="utf-8")
-            except OSError as error:
-                raise GumloopError(f"Could not read {system_prompt_file}: {error.strerror or error}") from error
+        resolved_prompt = resolve_system_prompt(system_prompt, system_prompt_file)
 
         tools: list[dict[str, Any]] | None = None
         if tools_json is not None and tools_file is not None:
@@ -497,10 +502,13 @@ def update_agent(
             "tools": tools,
             "is_active": is_active,
         }
-        has_field_update = bool(request) or any(value is not None for value in fields.values())
+        if no_folder and folder_id is not None:
+            raise GumloopError("Pass at most one of --folder-id or --no-folder.")
+        folder = {"folder_id": folder_id} if no_folder or folder_id is not None else {}
+        has_field_update = bool(request or folder) or any(value is not None for value in fields.values())
         if incognito is None and not has_field_update:
             raise GumloopError("Pass at least one field to update, using flags or request JSON.")
-        update_kwargs = {**fields, "team_id": cli.effective_team_id}
+        update_kwargs = {**fields, **folder, "team_id": cli.effective_team_id}
         # Read is_active off the built wire body, so a JSON value the SDK coerces to false is caught too.
         if has_field_update and AgentUpdateRequest.build(request, **update_kwargs).get("is_active") is False:
             confirm_or_exit(
@@ -770,3 +778,6 @@ def run_evaluations(
         console.print(f"  {result.session_id}\t{result.status}\t{result.id or ''}", markup=False, highlight=False)
     for skipped in response.skipped:
         console.print(f"  {skipped.session_id}\tskipped: {skipped.reason}", markup=False, highlight=False)
+
+
+add_archive_commands(agents_app, "agent", lambda client: client.agents)

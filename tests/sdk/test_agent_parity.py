@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+import asyncio
+import inspect
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import pytest
+import respx
+
+from gumloop import AsyncGumloop
+from gumloop import Gumloop
+from gumloop import GumloopError
+from tests.sdk.helpers import API_BASE
+from tests.sdk.helpers import request_json
+
+AGENT_URL = f"{API_BASE}/agents/agent_1"
+AGENT = {"agent": {"id": "agent_1", "name": "Bot"}}
+CREDITS = {"source": "user"}
+TRIGGER = {"trigger": {"id": "trigger_1", "agent_id": "agent_1", "type": "webhook", "enabled": True}}
+SESSION = {"session": {"id": "session_1", "agent_id": "agent_1"}}
+
+
+def _call(operation: Callable[[Any], Any], *, asynchronous: bool) -> Any:
+    if not asynchronous:
+        return operation(Gumloop(access_token="token"))
+
+    async def run() -> Any:
+        async with AsyncGumloop(access_token="token") as client:
+            result = operation(client)
+            return await result if inspect.isawaitable(result) else result
+
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize(
+    "operation,method,path,answer,body",
+    [
+        (lambda c: c.agents.update("agent_1", folder_id=None), "PATCH", "", AGENT, {"folder_id": None}),
+        (lambda c: c.agents.update("agent_1", name="Bot", description=None), "PATCH", "", AGENT, {"name": "Bot"}),
+        (
+            lambda c: c.agents.update_trigger("agent_1", "trigger_1", model_name=None),
+            "PATCH",
+            "/triggers/trigger_1",
+            TRIGGER,
+            {"model_name": None},
+        ),
+        (
+            lambda c: c.agents.update_trigger("agent_1", "trigger_1", enabled=False),
+            "PATCH",
+            "/triggers/trigger_1",
+            TRIGGER,
+            {"enabled": False},
+        ),
+        (lambda c: c.agents.move("agent_1", None), "POST", "/move", AGENT, {"destination_team_id": None}),
+        (
+            lambda c: c.agents.set_credit_limit("agent_1", None),
+            "PUT",
+            "/credits/limit",
+            CREDITS,
+            {"monthly_credit_limit": None},
+        ),
+    ],
+    ids=["clear-folder", "omit-others", "clear-trigger-model", "omit-trigger-model", "move-personal", "null-limit"],
+)
+@respx.mock
+def test_null_clears_and_left_out_changes_nothing(
+    operation: Callable[[Any], Any], method: str, path: str, answer: dict, body: dict, asynchronous: bool
+) -> None:
+    route = respx.request(method, f"{AGENT_URL}{path}").respond(200, json=answer)
+
+    _call(operation, asynchronous=asynchronous)
+
+    assert request_json(route.calls[0].request) == body
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@respx.mock
+def test_confirmed_warnings_travel_in_the_header_only_when_given(asynchronous: bool) -> None:
+    route = respx.post(f"{AGENT_URL}/versions/version_9/deploy").respond(200, json=AGENT)
+
+    _call(lambda c: c.agents.deploy_version("agent_1", "version_9"), asynchronous=asynchronous)
+    _call(
+        lambda c: c.agents.deploy_version("agent_1", "version_9", version=8, confirmed_warnings=["first", "second"]),
+        asynchronous=asynchronous,
+    )
+
+    plain, confirmed = (call.request for call in route.calls)
+    assert "Gumloop-Confirmed-Warnings" not in plain.headers
+    assert request_json(plain) == {}
+    assert confirmed.headers["Gumloop-Confirmed-Warnings"] == "first,second"
+    assert request_json(confirmed) == {"version": 8}
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@respx.mock
+def test_session_create_always_names_the_session_and_keeps_the_callers_id(asynchronous: bool) -> None:
+    route = respx.post(f"{AGENT_URL}/sessions").respond(201, json=SESSION)
+
+    for session_id in (None, None, "mine"):
+        _call(
+            lambda c, session_id=session_id: c.sessions.create("agent_1", input="Hi", session_id=session_id),
+            asynchronous=asynchronous,
+        )
+
+    first, second, chosen = (request_json(call.request)["session_id"] for call in route.calls)
+    assert first and second and first != second
+    assert chosen == "mine"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@respx.mock
+def test_server_that_ignores_the_draft_filter_is_refused(asynchronous: bool) -> None:
+    live = {"id": "version_8", "agent_id": "agent_1", "major_version": 8, "name": "Bot", "is_deployed": True}
+    respx.get(f"{AGENT_URL}/versions").mock(return_value=httpx.Response(200, json={"versions": [live]}))
+
+    assert _call(lambda c: c.agents.list_versions("agent_1"), asynchronous=asynchronous).versions[0].id == "version_8"
+    with pytest.raises(GumloopError, match="cannot list drafts yet"):
+        _call(lambda c: c.agents.list_versions("agent_1", state="draft"), asynchronous=asynchronous)
