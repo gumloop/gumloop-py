@@ -87,7 +87,7 @@ def test_answering_no_to_a_server_warning_changes_nothing(
         ["agents", "move", "agent_1", "--personal"],
         ["agents", "set-access", "agent_1", "--share", "ada@example.com:editor"],
         ["agents", "reflections", "approve", "agent_1", "reflection_1"],
-        ["agents", "channels", "set-hosting", "agent_1"],
+        ["agents", "channels", "set", "agent_1", "hosting"],
         ["agents", "triggers", "invite", "agent_1", "trigger_1", "ada@example.com"],
         ["agents", "delete-app-rule", "agent_1", "rule_1"],
         ["skills", "deploy", "skill_1", "version_9"],

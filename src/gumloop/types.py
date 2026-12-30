@@ -774,6 +774,15 @@ class AgentActivityListResponse(_CursorPage):
     available_from: str | None = None
 
 
+class AgentChannelKind(str, Enum):
+    EMAIL = "email"
+    HOSTING = "hosting"
+    IMESSAGE = "imessage"
+    SLACK = "slack"
+    SLACK_BOT = "slack-bot"
+    TEAMS = "teams"
+
+
 class AgentChannel(_Model):
     type: str
     id: str | None = None

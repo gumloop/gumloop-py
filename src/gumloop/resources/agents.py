@@ -29,6 +29,7 @@ from gumloop.types import AgentAppRuleResponse
 from gumloop.types import AgentAppRulesResponse
 from gumloop.types import AgentAppRuleUpdateRequest
 from gumloop.types import AgentChannel
+from gumloop.types import AgentChannelKind
 from gumloop.types import AgentChannelListResponse
 from gumloop.types import AgentConnectionsResponse
 from gumloop.types import AgentCreateRequest
@@ -676,51 +677,35 @@ class Agents:
             self._client.get(f"agents/{path_id(agent_id)}/channels", params={"page_size": page_size, "cursor": cursor})
         )
 
-    def set_email_channel(self, agent_id: str, *, alias: str | None = None) -> AgentChannel:
-        return AgentChannel.model_validate(
-            self._client.put(f"agents/{path_id(agent_id)}/channels/email", json=without_none({"alias": alias}))
-        )
-
-    def remove_email_channel(self, agent_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(self._client.delete(f"agents/{path_id(agent_id)}/channels/email"))
-
-    def set_hosting_channel(self, agent_id: str, *, alias: str | None = None) -> AgentChannel:
-        return AgentChannel.model_validate(
-            self._client.put(f"agents/{path_id(agent_id)}/channels/hosting", json=without_none({"alias": alias}))
-        )
-
-    def remove_hosting_channel(self, agent_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(self._client.delete(f"agents/{path_id(agent_id)}/channels/hosting"))
-
-    def set_imessage_channel(self, agent_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(self._client.put(f"agents/{path_id(agent_id)}/channels/imessage"))
-
-    def remove_imessage_channel(self, agent_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(self._client.delete(f"agents/{path_id(agent_id)}/channels/imessage"))
-
-    def add_slack_channel(
-        self, agent_id: str, channel_id: str, *, account_id: str | None = None, team_id: str | None = None
+    def set_channel(
+        self,
+        agent_id: str,
+        kind: AgentChannelKind | str,
+        channel_id: str | None = None,
+        *,
+        alias: str | None = None,
+        account_id: str | None = None,
+        team_id: str | None = None,
+        is_default: bool | None = None,
     ) -> AgentChannel:
-        return AgentChannel.model_validate(
-            self._client.put(
-                f"agents/{path_id(agent_id)}/channels/slack/{path_id(channel_id)}",
-                json=without_none({"account_id": account_id, "team_id": team_id}),
+        change = without_none({"alias": alias, "account_id": account_id, "team_id": team_id, "is_default": is_default})
+        if channel_id is None:
+            return AgentChannel.model_validate(
+                self._client.put(f"agents/{path_id(agent_id)}/channels/{path_id(kind)}", json=change)
             )
+        return AgentChannel.model_validate(
+            self._client.put(f"agents/{path_id(agent_id)}/channels/{path_id(kind)}/{path_id(channel_id)}", json=change)
         )
 
-    def remove_slack_channel(self, agent_id: str, channel_id: str) -> AgentChannel:
+    def remove_channel(
+        self, agent_id: str, kind: AgentChannelKind | str, channel_id: str | None = None
+    ) -> AgentChannel:
+        if channel_id is None:
+            return AgentChannel.model_validate(
+                self._client.delete(f"agents/{path_id(agent_id)}/channels/{path_id(kind)}")
+            )
         return AgentChannel.model_validate(
-            self._client.delete(f"agents/{path_id(agent_id)}/channels/slack/{path_id(channel_id)}")
-        )
-
-    def add_teams_channel(self, agent_id: str, channel_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(
-            self._client.put(f"agents/{path_id(agent_id)}/channels/teams/{path_id(channel_id)}")
-        )
-
-    def remove_teams_channel(self, agent_id: str, channel_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(
-            self._client.delete(f"agents/{path_id(agent_id)}/channels/teams/{path_id(channel_id)}")
+            self._client.delete(f"agents/{path_id(agent_id)}/channels/{path_id(kind)}/{path_id(channel_id)}")
         )
 
     def list_shared_triggers(
@@ -1010,19 +995,6 @@ class Agents:
                 f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}/install",
                 json=without_none({"team_id": team_id}),
             )
-        )
-
-    def add_slack_bot(self, agent_id: str, bot_id: str, *, is_default: bool | None = None) -> AgentChannel:
-        return AgentChannel.model_validate(
-            self._client.put(
-                f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}",
-                json=without_none({"is_default": is_default}),
-            )
-        )
-
-    def remove_slack_bot(self, agent_id: str, bot_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(
-            self._client.delete(f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}")
         )
 
     def run_trigger(self, agent_id: str, trigger_id: str, *, event_id: str | None = None) -> AgentTriggerRunResponse:
@@ -1634,51 +1606,37 @@ class AsyncAgents:
             )
         )
 
-    async def set_email_channel(self, agent_id: str, *, alias: str | None = None) -> AgentChannel:
-        return AgentChannel.model_validate(
-            await self._client.put(f"agents/{path_id(agent_id)}/channels/email", json=without_none({"alias": alias}))
-        )
-
-    async def remove_email_channel(self, agent_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(await self._client.delete(f"agents/{path_id(agent_id)}/channels/email"))
-
-    async def set_hosting_channel(self, agent_id: str, *, alias: str | None = None) -> AgentChannel:
-        return AgentChannel.model_validate(
-            await self._client.put(f"agents/{path_id(agent_id)}/channels/hosting", json=without_none({"alias": alias}))
-        )
-
-    async def remove_hosting_channel(self, agent_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(await self._client.delete(f"agents/{path_id(agent_id)}/channels/hosting"))
-
-    async def set_imessage_channel(self, agent_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(await self._client.put(f"agents/{path_id(agent_id)}/channels/imessage"))
-
-    async def remove_imessage_channel(self, agent_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(await self._client.delete(f"agents/{path_id(agent_id)}/channels/imessage"))
-
-    async def add_slack_channel(
-        self, agent_id: str, channel_id: str, *, account_id: str | None = None, team_id: str | None = None
+    async def set_channel(
+        self,
+        agent_id: str,
+        kind: AgentChannelKind | str,
+        channel_id: str | None = None,
+        *,
+        alias: str | None = None,
+        account_id: str | None = None,
+        team_id: str | None = None,
+        is_default: bool | None = None,
     ) -> AgentChannel:
+        change = without_none({"alias": alias, "account_id": account_id, "team_id": team_id, "is_default": is_default})
+        if channel_id is None:
+            return AgentChannel.model_validate(
+                await self._client.put(f"agents/{path_id(agent_id)}/channels/{path_id(kind)}", json=change)
+            )
         return AgentChannel.model_validate(
             await self._client.put(
-                f"agents/{path_id(agent_id)}/channels/slack/{path_id(channel_id)}",
-                json=without_none({"account_id": account_id, "team_id": team_id}),
+                f"agents/{path_id(agent_id)}/channels/{path_id(kind)}/{path_id(channel_id)}", json=change
             )
         )
 
-    async def remove_slack_channel(self, agent_id: str, channel_id: str) -> AgentChannel:
+    async def remove_channel(
+        self, agent_id: str, kind: AgentChannelKind | str, channel_id: str | None = None
+    ) -> AgentChannel:
+        if channel_id is None:
+            return AgentChannel.model_validate(
+                await self._client.delete(f"agents/{path_id(agent_id)}/channels/{path_id(kind)}")
+            )
         return AgentChannel.model_validate(
-            await self._client.delete(f"agents/{path_id(agent_id)}/channels/slack/{path_id(channel_id)}")
-        )
-
-    async def add_teams_channel(self, agent_id: str, channel_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(
-            await self._client.put(f"agents/{path_id(agent_id)}/channels/teams/{path_id(channel_id)}")
-        )
-
-    async def remove_teams_channel(self, agent_id: str, channel_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(
-            await self._client.delete(f"agents/{path_id(agent_id)}/channels/teams/{path_id(channel_id)}")
+            await self._client.delete(f"agents/{path_id(agent_id)}/channels/{path_id(kind)}/{path_id(channel_id)}")
         )
 
     async def list_shared_triggers(
@@ -1976,19 +1934,6 @@ class AsyncAgents:
                 f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}/install",
                 json=without_none({"team_id": team_id}),
             )
-        )
-
-    async def add_slack_bot(self, agent_id: str, bot_id: str, *, is_default: bool | None = None) -> AgentChannel:
-        return AgentChannel.model_validate(
-            await self._client.put(
-                f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}",
-                json=without_none({"is_default": is_default}),
-            )
-        )
-
-    async def remove_slack_bot(self, agent_id: str, bot_id: str) -> AgentChannel:
-        return AgentChannel.model_validate(
-            await self._client.delete(f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}")
         )
 
     async def run_trigger(

@@ -10,12 +10,14 @@ import respx
 
 from gumloop import AsyncGumloop
 from gumloop import Gumloop
+from gumloop.types import AgentChannelKind
 from tests.sdk.helpers import API_BASE
 from tests.sdk.helpers import request_json
 
 AGENT_URL = f"{API_BASE}/agents/agent_1"
 AGENT = {"agent": {"id": "agent_1", "name": "Bot"}}
 CREDITS = {"source": "user"}
+CHANNEL = {"type": "slack_bot", "id": "bot_1", "enabled": True}
 TRIGGER = {"trigger": {"id": "trigger_1", "agent_id": "agent_1", "type": "webhook", "enabled": True}}
 SESSION = {"session": {"id": "session_1", "agent_id": "agent_1"}}
 
@@ -106,3 +108,24 @@ def test_session_create_always_names_the_session_and_keeps_the_callers_id(asynch
     first, second, chosen = (request_json(call.request)["session_id"] for call in route.calls)
     assert first and second and first != second
     assert chosen == "mine"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@respx.mock
+def test_a_channel_is_set_and_removed_at_its_kind_and_id(asynchronous: bool) -> None:
+    single = respx.put(f"{AGENT_URL}/channels/email").respond(200, json=CHANNEL)
+    listed = respx.put(f"{AGENT_URL}/channels/slack-bot/bot_1").respond(200, json=CHANNEL)
+    removed_single = respx.delete(f"{AGENT_URL}/channels/hosting").respond(200, json=CHANNEL)
+    removed_listed = respx.delete(f"{AGENT_URL}/channels/slack/C1").respond(200, json=CHANNEL)
+
+    _call(lambda c: c.agents.set_channel("agent_1", AgentChannelKind.EMAIL, alias="help"), asynchronous=asynchronous)
+    _call(
+        lambda c: c.agents.set_channel("agent_1", AgentChannelKind.SLACK_BOT, "bot_1", is_default=True),
+        asynchronous=asynchronous,
+    )
+    _call(lambda c: c.agents.remove_channel("agent_1", AgentChannelKind.HOSTING), asynchronous=asynchronous)
+    _call(lambda c: c.agents.remove_channel("agent_1", "slack", "C1"), asynchronous=asynchronous)
+
+    assert request_json(single.calls[0].request) == {"alias": "help"}
+    assert request_json(listed.calls[0].request) == {"is_default": True}
+    assert removed_single.call_count == removed_listed.call_count == 1

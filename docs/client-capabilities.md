@@ -17,11 +17,11 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Agent credit source and monthly limit | `client.agents.get_credits`, `set_credit_limit`, `remove_credit_limit`, `set_credit_source` | `gumloop agents credits` |
 | Agent Reflections | `client.agents` reflection methods | `gumloop agents reflections` |
 | Agent app rules | `client.agents.list_app_rules`, `create_app_rule`, `update_app_rule`, `delete_app_rule` | `gumloop agents app-rules`, `create-app-rule`, `update-app-rule`, `delete-app-rule` |
-| Agent channels: email, hosted page, iMessage, Slack, Teams | `client.agents` channel methods | `gumloop agents channels` |
+| Agent channels: email, hosted page, iMessage, Slack, Slack bot, Teams | `client.agents.list_channels`, `set_channel`, `remove_channel` with an `AgentChannelKind`, and the Slack and Teams channel methods | `gumloop agents channels list`, `set`, `remove` |
 | Shared triggers and their invites | `client.agents.list_shared_triggers`, `subscribe_to_trigger` and trigger invite methods | `gumloop agents triggers shared`, `subscribe`, `invites`, `invite`, `withdraw-invite`, `resend-invite` |
 | Run a trigger now, share it, see its copies | `client.agents.run_trigger`, `get_trigger_sharing`, `share_trigger`, `unshare_trigger`, `list_trigger_copies` | `gumloop agents triggers run`, `sharing`, `share`, `unshare`, `copies` |
 | Agent setup: connections, environment variables, registry, scheduled reports, service accounts, who sees sessions, ownership, personal settings | `client.agents` setup methods | `gumloop agents connections`, `env`, `registry`, `reports`, `service-account`, `session-visibility`, `claim-ownership`, `user-settings` |
-| An agent's own Slack bots | `client.agents` Slack bot methods | `gumloop agents slack-bots` |
+| Create and install an agent's own Slack bots | `client.agents` Slack bot methods | `gumloop agents slack-bots` |
 | What an agent has learned | `client.agents.query_wiki`, `delete_wiki_fact` | `gumloop agents wiki` |
 | Gumball Pulse | `client.agents.pulse` | `gumloop agents pulse` |
 | Skill versions and archive | `client.skills` version and archive methods | `gumloop skills versions`, `version`, `deploy`, `archive`, `unarchive` |

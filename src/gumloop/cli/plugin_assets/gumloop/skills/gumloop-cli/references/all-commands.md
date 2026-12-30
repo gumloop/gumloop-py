@@ -186,26 +186,10 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Choose whose credits an agent uses.
 - `gumloop agents channels list <agent_id> [--limit limit] [--cursor cursor] [--json]`
   List the channels where people can reach an agent.
-- `gumloop agents channels set-email <agent_id> [--alias alias] [--yes] [--json]`
-  Give an agent an email address, or change it.
-- `gumloop agents channels remove-email <agent_id> [--yes] [--json]`
-  Turn off an agent's email address.
-- `gumloop agents channels set-hosting <agent_id> [--alias alias] [--yes] [--json]`
-  Give an agent a hosted page, or change its address.
-- `gumloop agents channels remove-hosting <agent_id> [--yes] [--json]`
-  Take down an agent's hosted page.
-- `gumloop agents channels set-imessage <agent_id> [--yes] [--json]`
-  Give an agent an iMessage number.
-- `gumloop agents channels remove-imessage <agent_id> [--yes] [--json]`
-  Turn off an agent's iMessage number.
-- `gumloop agents channels add-slack <agent_id> <channel_id> [--account-id account_id] [--account-team-id account_team_id] [--yes] [--json]`
-  Add an agent to a Slack channel.
-- `gumloop agents channels remove-slack <agent_id> <channel_id> [--yes] [--json]`
-  Remove an agent from a Slack channel.
-- `gumloop agents channels add-teams <agent_id> <channel_id> [--json]`
-  Check that an agent is in a Microsoft Teams channel. Adding it happens inside Teams.
-- `gumloop agents channels remove-teams <agent_id> <channel_id> [--yes] [--json]`
-  Remove an agent from a Microsoft Teams channel.
+- `gumloop agents channels set <agent_id> <kind> [<channel_id>] [--alias alias] [--account-id account_id] [--account-team-id account_team_id] [--default|--not-default] [--yes] [--json]`
+  Turn on a way to reach an agent, or change it.
+- `gumloop agents channels remove <agent_id> <kind> [<channel_id>] [--yes] [--json]`
+  Turn off a way to reach an agent.
 - `gumloop agents channels release-imessage <agent_id> [--yes] [--json]`
   Give up an agent's iMessage number for good.
 - `gumloop agents channels create-slack <agent_id> <name> [--private] [--account-id account_id] [--account-team-id account_team_id] [--yes] [--json]`
@@ -266,10 +250,6 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Create a Slack bot for an agent. Slack may still ask you to install it.
 - `gumloop agents slack-bots install <agent_id> <bot_id> [--account-team-id account_team_id] [--json]`
   Pick up an unfinished install and get its link.
-- `gumloop agents slack-bots add <agent_id> <bot_id> [--default|--not-default] [--yes] [--json]`
-  Connect a Slack bot to an agent.
-- `gumloop agents slack-bots remove <agent_id> <bot_id> [--yes] [--json]`
-  Disconnect a Slack bot from an agent.
 - `gumloop agents pulse get [--json]`
   Show today's brief, meeting prep and open updates.
 - `gumloop agents pulse updates [--status status]... [--type update_type] [--session-id session_id] [--limit limit] [--cursor cursor] [--json]`

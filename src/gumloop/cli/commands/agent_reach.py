@@ -33,6 +33,7 @@ from gumloop.cli.commands._table import print_next_cursor
 from gumloop.cli.commands._table import print_rows
 from gumloop.types import AgentAppRuleResponse
 from gumloop.types import AgentChannel
+from gumloop.types import AgentChannelKind
 from gumloop.types import AgentChannelListResponse
 from gumloop.types import AgentCredits
 
@@ -44,9 +45,19 @@ agent_reach_app.add_typer(channels_app, name="channels")
 
 RuleId = Annotated[str, typer.Argument(help="App rule id.")]
 ChannelId = Annotated[str, typer.Argument(help="Channel id.")]
+Kind = Annotated[AgentChannelKind, typer.Argument(help="Kind of channel.")]
+ChannelOfKind = Annotated[
+    str | None, typer.Argument(help="Channel or bot id, for the kinds an agent can have several of.")
+]
 Alias = Annotated[
     str | None,
-    typer.Option("--alias", help="The part of the address you choose. Omit to keep the current one."),
+    typer.Option("--alias", help="For email and hosting: the part of the address you choose."),
+]
+AccountId = Annotated[
+    str | None, typer.Option("--account-id", help="Connected Slack account to use. Defaults to your default one.")
+]
+AccountTeamId = Annotated[
+    str | None, typer.Option("--account-team-id", help="Use this team's connected Slack account instead of your own.")
 ]
 
 
@@ -234,6 +245,10 @@ def _show_channels(response: AgentChannelListResponse) -> None:
     print_next_cursor(response.next_cursor)
 
 
+def _describe_channel(kind: AgentChannelKind, channel_id: str | None) -> str:
+    return f"{kind.value} {channel_id}" if channel_id else kind.value
+
+
 def _change_channel(
     ctx: typer.Context,
     operation: Callable[[Gumloop], AgentChannel],
@@ -263,153 +278,60 @@ def list_channels(
     )
 
 
-@channels_app.command("set-email")
-def set_email_channel(
-    ctx: typer.Context, agent_id: AgentId, alias: Alias = None, yes: Yes = False, json_output: JsonOutput = False
-) -> None:
-    """Give an agent an email address, or change it."""
-    _change_channel(
-        ctx,
-        lambda client: client.agents.set_email_channel(agent_id, alias=alias),
-        warning=f"This lets people reach agent {agent_id} by email.",
-        yes=yes,
-        json_output=json_output,
-    )
-
-
-@channels_app.command("remove-email")
-def remove_email_channel(
-    ctx: typer.Context, agent_id: AgentId, yes: Yes = False, json_output: JsonOutput = False
-) -> None:
-    """Turn off an agent's email address."""
-    _change_channel(
-        ctx,
-        lambda client: client.agents.remove_email_channel(agent_id),
-        warning=f"People can no longer reach agent {agent_id} by email.",
-        yes=yes,
-        json_output=json_output,
-    )
-
-
-@channels_app.command("set-hosting")
-def set_hosting_channel(
-    ctx: typer.Context, agent_id: AgentId, alias: Alias = None, yes: Yes = False, json_output: JsonOutput = False
-) -> None:
-    """Give an agent a hosted page, or change its address."""
-    _change_channel(
-        ctx,
-        lambda client: client.agents.set_hosting_channel(agent_id, alias=alias),
-        warning=f"This puts agent {agent_id} on a hosted page.",
-        yes=yes,
-        json_output=json_output,
-    )
-
-
-@channels_app.command("remove-hosting")
-def remove_hosting_channel(
-    ctx: typer.Context, agent_id: AgentId, yes: Yes = False, json_output: JsonOutput = False
-) -> None:
-    """Take down an agent's hosted page."""
-    _change_channel(
-        ctx,
-        lambda client: client.agents.remove_hosting_channel(agent_id),
-        warning=f"This takes down the hosted page of agent {agent_id}.",
-        yes=yes,
-        json_output=json_output,
-    )
-
-
-@channels_app.command("set-imessage")
-def set_imessage_channel(
-    ctx: typer.Context, agent_id: AgentId, yes: Yes = False, json_output: JsonOutput = False
-) -> None:
-    """Give an agent an iMessage number."""
-    _change_channel(
-        ctx,
-        lambda client: client.agents.set_imessage_channel(agent_id),
-        warning=f"This lets people reach agent {agent_id} by iMessage.",
-        yes=yes,
-        json_output=json_output,
-    )
-
-
-@channels_app.command("remove-imessage")
-def remove_imessage_channel(
-    ctx: typer.Context, agent_id: AgentId, yes: Yes = False, json_output: JsonOutput = False
-) -> None:
-    """Turn off an agent's iMessage number."""
-    _change_channel(
-        ctx,
-        lambda client: client.agents.remove_imessage_channel(agent_id),
-        warning=f"People can no longer reach agent {agent_id} by iMessage.",
-        yes=yes,
-        json_output=json_output,
-    )
-
-
-@channels_app.command("add-slack")
-def add_slack_channel(
+@channels_app.command(
+    "set",
+    epilog=(
+        "Examples:\n  gumloop agents channels set agent_abc email --alias support\n"
+        "  gumloop agents channels set agent_abc slack C0123456789\n"
+        "  gumloop agents channels set agent_abc slack-bot bot_123 --default"
+    ),
+)
+def set_channel(
     ctx: typer.Context,
     agent_id: AgentId,
-    channel_id: ChannelId,
-    account_id: Annotated[
-        str | None, typer.Option("--account-id", help="Connected Slack account to use. Defaults to your default one.")
-    ] = None,
-    account_team_id: Annotated[
-        str | None,
-        typer.Option("--account-team-id", help="Use this team's connected Slack account instead of your own."),
+    kind: Kind,
+    channel_id: ChannelOfKind = None,
+    alias: Alias = None,
+    account_id: AccountId = None,
+    account_team_id: AccountTeamId = None,
+    default: Annotated[
+        bool | None, typer.Option("--default/--not-default", help="For slack-bot: use this bot when the agent posts.")
     ] = None,
     yes: Yes = False,
     json_output: JsonOutput = False,
 ) -> None:
-    """Add an agent to a Slack channel."""
+    """Turn on a way to reach an agent, or change it."""
     _change_channel(
         ctx,
-        lambda client: client.agents.add_slack_channel(
-            agent_id, channel_id, account_id=account_id, team_id=account_team_id
+        lambda client: client.agents.set_channel(
+            agent_id,
+            kind,
+            channel_id,
+            alias=alias,
+            account_id=account_id,
+            team_id=account_team_id,
+            is_default=default,
         ),
-        warning=f"This lets everyone in Slack channel {channel_id} reach agent {agent_id}.",
+        warning=f"This lets people reach agent {agent_id} through {_describe_channel(kind, channel_id)}.",
         yes=yes,
         json_output=json_output,
     )
 
 
-@channels_app.command("remove-slack")
-def remove_slack_channel(
-    ctx: typer.Context, agent_id: AgentId, channel_id: ChannelId, yes: Yes = False, json_output: JsonOutput = False
+@channels_app.command("remove", epilog="Example:\n  gumloop agents channels remove agent_abc slack C0123456789")
+def remove_channel(
+    ctx: typer.Context,
+    agent_id: AgentId,
+    kind: Kind,
+    channel_id: ChannelOfKind = None,
+    yes: Yes = False,
+    json_output: JsonOutput = False,
 ) -> None:
-    """Remove an agent from a Slack channel."""
+    """Turn off a way to reach an agent."""
     _change_channel(
         ctx,
-        lambda client: client.agents.remove_slack_channel(agent_id, channel_id),
-        warning=f"This removes agent {agent_id} from Slack channel {channel_id}.",
-        yes=yes,
-        json_output=json_output,
-    )
-
-
-@channels_app.command("add-teams")
-def add_teams_channel(
-    ctx: typer.Context, agent_id: AgentId, channel_id: ChannelId, json_output: JsonOutput = False
-) -> None:
-    """Check that an agent is in a Microsoft Teams channel. Adding it happens inside Teams."""
-    run_command(
-        ctx,
-        lambda client: client.agents.add_teams_channel(agent_id, channel_id),
-        json_output,
-        show_channel,
-    )
-
-
-@channels_app.command("remove-teams")
-def remove_teams_channel(
-    ctx: typer.Context, agent_id: AgentId, channel_id: ChannelId, yes: Yes = False, json_output: JsonOutput = False
-) -> None:
-    """Remove an agent from a Microsoft Teams channel."""
-    _change_channel(
-        ctx,
-        lambda client: client.agents.remove_teams_channel(agent_id, channel_id),
-        warning=f"This removes agent {agent_id} from Teams channel {channel_id}.",
+        lambda client: client.agents.remove_channel(agent_id, kind, channel_id),
+        warning=f"People can no longer reach agent {agent_id} through {_describe_channel(kind, channel_id)}.",
         yes=yes,
         json_output=json_output,
     )
