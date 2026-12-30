@@ -23,6 +23,7 @@ from gumloop.agent_folder.content import fingerprint
 from gumloop.agent_folder.errors import FolderConflictError
 from gumloop.agent_folder.errors import describe_error
 from gumloop.agent_folder.live import LiveAgent
+from gumloop.agent_folder.live import load_live
 from gumloop.agent_folder.paths import resolve_inside
 from gumloop.agent_folder.plan import Plan
 from gumloop.agent_folder.state import FolderState
@@ -128,8 +129,18 @@ def forget_sessions(root: Path, state: FolderState, runs: list[TestRun]) -> None
     state.save(root)
 
 
+def _list_versions(live: LiveAgent) -> list[Any]:
+    return [live.source.version, {skill_id: skill.version for skill_id, skill in live.skills.items()}]
+
+
+def check_same_version(call: Caller, live: LiveAgent, *, outcome: str) -> None:
+    current = load_live(call, live.source.id)
+    if _list_versions(current) != _list_versions(live):
+        raise FolderConflictError(f"The live agent changed before the tests started. {outcome} Pull, then test again.")
+
+
 def list_runs(tests: TestFile, live: LiveAgent) -> list[TestRun]:
-    versions = [live.source.version, {skill_id: skill.version for skill_id, skill in live.skills.items()}]
+    versions = _list_versions(live)
     return [
         TestRun(test=test, number=number, key=f"{fingerprint([versions, test.name, test.input])}:{number}")
         for test in tests.tests
@@ -256,14 +267,23 @@ def run_tests(
     tests: TestFile,
     runs: list[TestRun],
     *,
+    live: LiveAgent,
     new_runs: list[TestRun],
     timeout: float,
     team_id: str | None = None,
     report: Callable[[RunResult], None] = lambda _: None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> list[RunResult]:
+    if new_runs:
+        check_same_version(call, live, outcome="Nothing was started.")
     for run in new_runs:
         _start(call, root, state, run)
+    if new_runs:
+        try:
+            check_same_version(call, live, outcome="The sessions that started are not scored.")
+        except FolderConflictError:
+            forget_sessions(root, state, new_runs)
+            raise
     deadline = time.monotonic() + timeout
     results = []
     for run in runs:

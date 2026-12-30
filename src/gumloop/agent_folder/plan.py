@@ -87,10 +87,9 @@ class Plan:
 
     @property
     def conflicts(self) -> bool:
-        changes_agent = self.prompt is not None or bool(self.agent)
-        return (changes_agent and not self.agent_is_live and self.live_moved) or any(
-            skill.moved and not skill.is_live for skill in self.skills
-        )
+        changes_agent = (self.prompt is not None or bool(self.agent)) and not self.agent_is_live
+        skills = [skill for skill in self.skills if not skill.is_live]
+        return (self.live_moved and (changes_agent or bool(skills))) or any(skill.moved for skill in skills)
 
     def list_agent_changes(self) -> list[str]:
         return [

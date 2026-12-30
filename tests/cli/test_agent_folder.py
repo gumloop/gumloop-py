@@ -131,6 +131,16 @@ def test_a_push_never_replaces_what_someone_else_saved(
     assert (folder / path).read_text() == mine
 
 
+def test_a_skill_is_not_pushed_over_an_agent_someone_else_saved(folder: Path, server: FakeGumloop, run: Run) -> None:
+    before = server.live_skill(OWNED).content
+    skill = folder / "skills/triage/SKILL.md"
+    skill.write_text(f"{skill.read_text()}Mine\n")
+    server.edit_live(system_prompt="Theirs")
+
+    assert run("push", folder, "--yes").exit_code == 1
+    assert server.live_skill(OWNED).content == before
+
+
 def test_a_push_sends_the_skill_version_the_server_reports(folder: Path, server: FakeGumloop, run: Run) -> None:
     live = server.live_skill(OWNED)
     server.skill_versions[OWNED].append(Version(f"{OWNED}_v{live.number + 1}", live.number + 1, live.content))
@@ -181,6 +191,23 @@ def test_a_lost_reply_never_starts_a_second_session(folder: Path, server: FakeGu
 
     assert second.exit_code == third.exit_code == 0, second.output + third.output
     assert len(server.sessions) == server.count("POST", "/sessions$") == REMINDER_TEST["runs"]
+
+
+def test_an_agent_saved_while_its_tests_start_is_not_scored(
+    folder: Path, server: FakeGumloop, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start = server._start_session
+
+    def start_after_someone_else_saved(*args: Any) -> tuple:
+        server.edit_live(system_prompt="Theirs")
+        return start(*args)
+
+    monkeypatch.setattr(server, "_start_session", start_after_someone_else_saved)
+
+    tested = run("test", folder, "--yes")
+
+    assert tested.exit_code == 1
+    assert "not scored" in tested.output
 
 
 @pytest.mark.parametrize("name", ["../../escaped.md", "/tmp/escaped.md", "a/../../b.md", ".gumloop/state.json"])

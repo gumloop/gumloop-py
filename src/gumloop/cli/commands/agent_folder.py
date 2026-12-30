@@ -228,6 +228,7 @@ def test_agent(
             state,
             tests,
             runs,
+            live=live,
             new_runs=new_runs,
             timeout=timeout,
             team_id=cli.effective_team_id,
