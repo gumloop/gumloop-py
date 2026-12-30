@@ -13,7 +13,7 @@ def _list_agents(names: list[str], hidden_count: int) -> str:
 
 def _describe_shared_skill(details: Mapping[str, Any]) -> str:
     agents = _list_agents(details["agent_names"], details["hidden_agent_count"])
-    return f"Skill {details['skill_name']} is also used by these agents, and they get the new version too: {agents}."
+    return f"Skill {details['skill_name']} is also used by these agents, and its text goes back for them too: {agents}."
 
 
 def _describe_subagent_access(details: Mapping[str, Any]) -> str:

@@ -96,7 +96,7 @@ gumloop agents test ekko               # runs tests.json on the live agent; sess
 gumloop agents restore VERSION_ID ekko # goes back, skills included
 ```
 
-A test in `tests.json` looks like `{"name":"Uses the reminder","input":"Remind me at 9","expect":"It sets the built-in reminder.","credits_under":300,"runs":3}`. "Could not judge" is not a pass. There are no drafts: `test` runs on the live agent and is refused until the folder is pushed. If `push` is refused because the live agent or a skill changed, `pull` first. Never edit `.gumloop/`.
+A test in `tests.json` looks like `{"name":"Uses the reminder","input":"Remind me at 9","expect":"It sets the built-in reminder.","credits_under":300,"runs":3}`. "Could not judge" is not a pass. `test` runs on the live agent and is refused until the folder is pushed. If `push` is refused because the live agent or a skill changed, `pull` first. Never edit `.gumloop/`.
 
 ### Call an integration tool (Gmail, Slack, Linear, ...)
 
@@ -128,7 +128,7 @@ Structured output: `--schema-file schema.json`. Stdin input: `--message-stdin -`
 - Both commands ask a yes/no question in a terminal. With `--json` or without a terminal they are refused unless `--yes` is passed. Pass `--yes` only after the person has confirmed, for that specific agent, that they want it removed. Never add `--yes` on your own to get past the refusal: show the person which agent will be removed and ask first.
 - Every other command that deletes something is refused the same way and follows the same rule for `--yes`: `agents triggers delete`, `agents delete-app-rule`, `artifacts delete`, `brain sources delete`, `brain files delete`, `browser profiles delete`, `evaluations delete`, `sessions queue delete`, `skills delete` and, when this computer is linked, `browser proxy unlink`.
 - Commands that make something live, share it or move it follow the same rule for `--yes`: `agents deploy`, `agents move`, `agents set-access`, `agents reflections approve`, `agents triggers invite`, `skills deploy`, `agents test`, `agents push`, `agents restore`, the `agents channels` commands that change a channel, and every other command listed with `[--yes]` in all-commands.md. `--yes` also accepts a server warning about what else changes, and prints it to stderr. Archive commands ask only when the server warns; with `--json` and no `--yes` they exit 1 with code `confirmation_required` and the warning in `details.review`.
-- There are no drafts. `agents update`, `skills update` and `agents push` change what is live right away, for everyone. To try a change first, copy the agent with `agents clone` and test the copy. To undo one, go back with `agents deploy <agent_id> <version_id>`. `sessions create --version-id` runs one session on an earlier version.
+- `agents update`, `skills update` and `agents push` change what is live right away, for everyone. To try a change first, copy the agent with `agents clone` and test the copy. To undo one, go back with `agents deploy <agent_id> <version_id>`. `sessions create --version-id` runs one session on an earlier version.
 - When `sessions create` loses the reply, it prints a session ID. Check that session before trying again, and pass the same `--session-id` if you do.
 - `agents performance` lists parts you may not see under `hidden`. Say they are hidden, never that there are none.
 - `gumloop skills update` is a full replace, not a merge — pass every file the skill should keep.

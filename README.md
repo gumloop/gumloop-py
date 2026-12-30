@@ -136,7 +136,7 @@ gumloop agents restore VERSION_ID ekko  # goes back, with the text its skills ha
 }
 ```
 
-There are no drafts: `push` is a normal save, live right away, as in the app. It is refused if someone saved the agent or a changed skill since you pulled. Tests run on the live agent, so `test` is refused until the folder is pushed. Test sessions are real: they use credits, and a message the agent sends is sent. To try a change before it is live, copy the agent with `gumloop agents clone` and work on the copy. Anything missing from the folder stays live and is reported. Accounts and secrets are never written to the folder.
+`push` is a normal save, live right away, as in the app. It is refused if someone saved the agent or a changed skill since you pulled. Tests run on the live agent, so `test` is refused until the folder is pushed. Test sessions are real: they use credits, and a message the agent sends is sent. To try a change before it is live, copy the agent with `gumloop agents clone` and work on the copy. Anything missing from the folder stays live and is reported. Accounts and secrets are never written to the folder.
 
 A version records the text its skills had when it was saved. `restore` makes that version live again and brings that text back, where the version recorded it. Bringing a skill back changes it for every agent that uses it, so the server's warning is shown first.
 

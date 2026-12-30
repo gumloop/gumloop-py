@@ -66,7 +66,7 @@ gumloop agents triggers invite <agent_id> <trigger_id> <email>... [--note text] 
 gumloop agents triggers withdraw-invite|resend-invite <agent_id> <trigger_id> <invite_id> [--json]
 ```
 
-There are no drafts: `agents update` changes the live agent right away, as saving in the app does. `agents deploy` goes back to an earlier version, and brings back the text each skill had when that version was saved, where the version recorded it. That changes the skill for every agent that uses it, so the server warns first. `--version` on `update` and `deploy` is the agent's version you last read, from `agents get --json`; the call is refused if the agent changed since. `agents move --skills` says what happens to the agent's skills: `copy` (the default), `move` or `share`.
+`agents update` changes the live agent right away, as saving in the app does. `agents deploy` goes back to an earlier version, and brings back the text each skill had when that version was saved, where the version recorded it. That changes the skill for every agent that uses it, so the server warns first. `--version` on `update` and `deploy` is the agent's version you last read, from `agents get --json`; the call is refused if the agent changed since. `agents move --skills` says what happens to the agent's skills: `copy` (the default), `move` or `share`.
 
 ### An agent in a folder
 

@@ -1264,7 +1264,6 @@ class AgentVersionCollectionItemChange(_Model):
 class AgentVersionSkillChange(_Model):
     skill_id: str
     status: str
-    version_id: str | None = None
 
 
 class AgentVersionKnowledgeSourceChange(_Model):
