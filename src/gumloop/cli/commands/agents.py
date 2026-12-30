@@ -13,7 +13,6 @@ from gumloop import GumloopError
 from gumloop.cli.commands._archive import add_archive_commands
 from gumloop.cli.commands._args_input import resolve_json_args
 from gumloop.cli.commands._confirmation import confirm_or_exit
-from gumloop.cli.commands._run import VersionState
 from gumloop.cli.commands._text_input import resolve_system_prompt
 from gumloop.cli.commands.agent_configuration import configuration_app
 from gumloop.cli.commands.agent_folder import agent_folder_app
@@ -155,17 +154,11 @@ def get_agent(
 
 @agents_app.command(
     "versions",
-    epilog=(
-        "Examples:\n"
-        "  gumloop agents versions agent_abc\n"
-        "  gumloop agents versions agent_abc --state draft\n"
-        "  gumloop agents versions agent_abc --limit 50 --json"
-    ),
+    epilog="Examples:\n  gumloop agents versions agent_abc\n  gumloop agents versions agent_abc --limit 50 --json",
 )
 def list_agent_versions(
     ctx: typer.Context,
     agent_id: Annotated[str, typer.Argument(help="ID of the agent whose versions should be listed.")],
-    state: VersionState = None,
     limit: Annotated[
         int | None,
         typer.Option("--limit", help="Maximum number of versions to return."),
@@ -185,7 +178,6 @@ def list_agent_versions(
         response = cli.call_with_refresh(
             lambda client: client.agents.list_versions(
                 agent_id,
-                state=state,
                 page_size=limit,
                 cursor=cursor,
                 team_id=cli.effective_team_id,
@@ -201,7 +193,7 @@ def list_agent_versions(
     if not response.versions:
         console.print("No agent versions found.")
     else:
-        console.print("ID", "VERSION", "NAME", "DEPLOYED", "CREATED", "MADE FROM", sep="\t", soft_wrap=True)
+        console.print("ID", "VERSION", "NAME", "DEPLOYED", "CREATED", sep="\t", soft_wrap=True)
         for version in response.versions:
             console.print(
                 version.id,
@@ -209,7 +201,6 @@ def list_agent_versions(
                 version.name,
                 "yes" if version.is_deployed else "no",
                 version.created_at or "",
-                version.base_version_id or "",
                 sep="\t",
                 soft_wrap=True,
             )

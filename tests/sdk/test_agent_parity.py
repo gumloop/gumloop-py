@@ -5,13 +5,11 @@ import inspect
 from collections.abc import Callable
 from typing import Any
 
-import httpx
 import pytest
 import respx
 
 from gumloop import AsyncGumloop
 from gumloop import Gumloop
-from gumloop import GumloopError
 from tests.sdk.helpers import API_BASE
 from tests.sdk.helpers import request_json
 
@@ -108,14 +106,3 @@ def test_session_create_always_names_the_session_and_keeps_the_callers_id(asynch
     first, second, chosen = (request_json(call.request)["session_id"] for call in route.calls)
     assert first and second and first != second
     assert chosen == "mine"
-
-
-@pytest.mark.parametrize("asynchronous", [False, True])
-@respx.mock
-def test_server_that_ignores_the_draft_filter_is_refused(asynchronous: bool) -> None:
-    live = {"id": "version_8", "agent_id": "agent_1", "major_version": 8, "name": "Bot", "is_deployed": True}
-    respx.get(f"{AGENT_URL}/versions").mock(return_value=httpx.Response(200, json={"versions": [live]}))
-
-    assert _call(lambda c: c.agents.list_versions("agent_1"), asynchronous=asynchronous).versions[0].id == "version_8"
-    with pytest.raises(GumloopError, match="cannot list drafts yet"):
-        _call(lambda c: c.agents.list_versions("agent_1", state="draft"), asynchronous=asynchronous)

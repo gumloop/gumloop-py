@@ -88,9 +88,9 @@ Commands that make something live, share it or move it ask the same way: `agents
 ### Work on an agent from outside the app
 
 ```bash
-gumloop agents draft agent_abc --system-prompt-file prompt.md        # the live agent does not change
-gumloop sessions create agent_abc --version-id DRAFT_ID --input 'Try this' --stream
-gumloop agents deploy agent_abc DRAFT_ID                             # or an earlier version, to go back
+gumloop agents update agent_abc --system-prompt-file prompt.md       # live right away, as in the app
+gumloop agents deploy agent_abc VERSION_ID                           # go back to an earlier version
+gumloop sessions create agent_abc --version-id VERSION_ID --input 'Try this' --stream
 gumloop agents performance agent_abc --from 2026-12-01 --to 2026-12-29 --by triggers,models
 gumloop sessions list agent_abc --sort credits_desc                  # what each session cost
 gumloop sessions get session_abc                                     # and where the credits went
@@ -102,9 +102,9 @@ gumloop sessions archive session_abc
 `agents performance` and `sessions get` say when a part is hidden from you. `sessions list` sorts by totals saved with each session, so the order can differ slightly from the credits shown. `sessions create --model`, `--effort` and `--fallback-model` change the model for that session only.
 
 ```python
-draft = client.agents.save_draft_version("agent_abc", system_prompt="Be brief.").version
-client.sessions.create("agent_abc", input="Try this", agent_version_id=draft.id)
-client.agents.deploy_version("agent_abc", draft.id)
+before = client.agents.retrieve("agent_abc").agent.version
+client.agents.update("agent_abc", system_prompt="Be brief.", version=before)  # live right away
+client.agents.deploy_version("agent_abc", "VERSION_ID")  # go back to an earlier version
 
 report = client.agents.get_performance("agent_abc", start_date="2026-12-01", end_date="2026-12-29", by=["triggers"])
 print(report.totals.credits, report.by.get("triggers"), report.hidden)
@@ -115,9 +115,9 @@ print(report.totals.credits, report.by.get("triggers"), report.hidden)
 ```bash
 gumloop agents pull agent_abc ekko      # prompt.md, agent.json, triggers.json, rules.json, tests.json and skills/
 gumloop agents diff ekko
-gumloop agents test ekko                # saves a draft and runs tests.json on it
-gumloop agents push ekko                # makes that same draft live
-gumloop agents restore VERSION_ID ekko  # goes back, and puts back the skills this folder saw then
+gumloop agents push ekko                # saves the files to the live agent right away
+gumloop agents test ekko                # runs tests.json on the live agent
+gumloop agents restore VERSION_ID ekko  # goes back, with the text its skills had then
 ```
 
 ```json
@@ -136,9 +136,9 @@ gumloop agents restore VERSION_ID ekko  # goes back, and puts back the skills th
 }
 ```
 
-Test sessions are real: they use credits, and a message the agent sends is sent. `push` is refused if someone changed the live agent since you pulled. Anything missing from the folder stays live and is reported. Accounts and secrets are never written to the folder.
+There are no drafts: `push` is a normal save, live right away, as in the app. It is refused if someone saved the agent or a changed skill since you pulled. Tests run on the live agent, so `test` is refused until the folder is pushed. Test sessions are real: they use credits, and a message the agent sends is sent. To try a change before it is live, copy the agent with `gumloop agents clone` and work on the copy. Anything missing from the folder stays live and is reported. Accounts and secrets are never written to the folder.
 
-An agent version does not remember the text of its skills. `restore` uses what the folder recorded while that version was live, so a skill it never saw keeps the text it has now, and the command says which. Putting a skill back changes it for every agent that uses it.
+A version records the text its skills had when it was saved. `restore` makes that version live again and brings that text back, where the version recorded it. Bringing a skill back changes it for every agent that uses it, so the server's warning is shown first.
 
 In `agents.update`, leaving out `folder_id` keeps the folder and `folder_id=None` moves the agent out of it. In `agents.update_trigger`, `model_name=None` and `reasoning_effort=None` go back to the agent's own.
 

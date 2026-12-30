@@ -11,7 +11,6 @@ from gumloop.agent_folder.content import RULES
 from gumloop.agent_folder.content import SKILLS
 from gumloop.agent_folder.content import TRIGGERS
 from gumloop.agent_folder.content import find_changes
-from gumloop.agent_folder.content import fingerprint
 from gumloop.agent_folder.content import hash_files
 from gumloop.agent_folder.content import list_leaves
 from gumloop.agent_folder.content import list_missing
@@ -50,12 +49,13 @@ class SkillChange:
     directory: str
     files: dict[str, bytes]
     changed: list[str]
+    version: int | None
     is_live: bool
     moved: bool
 
     @property
-    def fingerprint(self) -> str:
-        return fingerprint(hash_files(self.files))
+    def paths(self) -> list[str]:
+        return [f"{SKILLS}/{self.directory}/{path}" for path in self.changed]
 
 
 @dataclass(frozen=True)
@@ -66,15 +66,16 @@ class Plan:
     skills: list[SkillChange] = field(default_factory=list)
     triggers: list[ItemChange] = field(default_factory=list)
     rules: list[ItemChange] = field(default_factory=list)
+    sources: list[dict[str, Any]] = field(default_factory=list)
     kept: list[str] = field(default_factory=list)
     not_pushed: list[str] = field(default_factory=list)
     changed_live: list[str] = field(default_factory=list)
     live_moved: bool = False
-    is_live: bool = False
+    agent_is_live: bool = False
 
     @property
-    def has_draft(self) -> bool:
-        return self.prompt is not None or bool(self.agent) or bool(self.skills)
+    def fields(self) -> dict[str, Any]:
+        return {name: value for name, value in self.agent.items() if name != "knowledge_sources"}
 
     @property
     def items(self) -> list[ItemChange]:
@@ -82,37 +83,34 @@ class Plan:
 
     @property
     def is_empty(self) -> bool:
-        return not self.has_draft and not self.items
-
-    @property
-    def fingerprint(self) -> str:
-        return fingerprint(
-            {
-                "version": self.version,
-                "prompt": self.prompt,
-                "agent": self.agent,
-                "skills": {skill.skill_id: skill.fingerprint for skill in self.skills},
-            }
-        )
+        return self.prompt is None and not self.agent and not self.skills and not self.items
 
     @property
     def conflicts(self) -> bool:
-        return (
-            self.has_draft
-            and not self.is_live
-            and (self.live_moved or any(skill.moved and not skill.is_live for skill in self.skills))
+        changes_agent = self.prompt is not None or bool(self.agent)
+        return (changes_agent and not self.agent_is_live and self.live_moved) or any(
+            skill.moved and not skill.is_live for skill in self.skills
         )
 
-    def list_draft_changes(self) -> list[str]:
+    def list_agent_changes(self) -> list[str]:
         return [
             *([PROMPT] if self.prompt is not None else []),
-            *(f"{AGENT}: {name}" for name in sorted(list_leaves(self.agent))),
-            *(f"{SKILLS}/{skill.directory}/{path}" for skill in self.skills for path in skill.changed),
+            *(f"{AGENT}: {name}" for name in sorted(list_leaves(self.fields))),
         ]
 
+    def list_source_changes(self) -> list[str]:
+        return [f"{AGENT}: knowledge source {source['connector_id']}" for source in self.sources]
+
     def list_changed_here(self) -> list[str]:
+        skills = (path for skill in self.skills for path in skill.paths)
         items = (f"{change.label}: {', '.join(sorted(change.changes))}" for change in self.items)
-        return [*self.list_draft_changes(), *items]
+        return [*self.list_agent_changes(), *self.list_source_changes(), *skills, *items]
+
+    def list_not_live(self) -> list[str]:
+        agent = [] if self.agent_is_live else [*self.list_agent_changes(), *self.list_source_changes()]
+        skills = (path for skill in self.skills if not skill.is_live for path in skill.paths)
+        items = (change.label for change in self.items if not change.is_live)
+        return [*agent, *skills, *items, *(reason.rstrip(".") for reason in self.not_pushed)]
 
 
 def _plan_skill(skill_id: str, state: SkillState, local: dict[str, bytes], live: LiveAgent) -> SkillChange | None:
@@ -128,6 +126,7 @@ def _plan_skill(skill_id: str, state: SkillState, local: dict[str, bytes], live:
         directory=state.directory,
         files=files,
         changed=changed,
+        version=state.version,
         is_live=files == live_files,
         moved=hash_files(live_files) != state.files,
     )
@@ -210,11 +209,13 @@ def make_plan(state: FolderState, local: LocalFiles, live: LiveAgent) -> Plan:
     prompt = local.prompt if local.prompt is not None and local.prompt != state.prompt else None
     agent = _plan_agent(state, local.agent) if local.agent is not None else {}
     triggers, rules = local.triggers or [], local.rules or []
+    attached = state.agent.get("knowledge_sources") or []
     skills, kept, not_pushed = [], [], []
     for skill_id, skill in state.skills.items():
         change = _plan_skill(skill_id, skill, local.skills.get(skill_id, {}), live)
-        if change is not None and skill.read_only:
-            not_pushed.append(f"{SKILLS}/{skill.directory} is read-only for you, because {skill.read_only}.")
+        read_only = live.skills[skill_id].read_only if skill_id in live.skills else None
+        if change is not None and read_only:
+            not_pushed.append(f"{SKILLS}/{skill.directory} is read-only for you, because {read_only}.")
         elif change is not None:
             skills.append(change)
         missing = sorted(skill.files.keys() - local.skills.get(skill_id, {}).keys())
@@ -242,13 +243,10 @@ def make_plan(state: FolderState, local: LocalFiles, live: LiveAgent) -> Plan:
         skills=skills,
         triggers=plan_items("trigger", triggers, state.triggers or {}, live.triggers),
         rules=plan_items("rule", rules, state.rules or {}, live.rules),
+        sources=[source for source in agent.get("knowledge_sources") or [] if source not in attached],
         kept=kept,
         not_pushed=not_pushed,
         changed_live=_list_changed_live(state, live),
         live_moved=live.source.version != state.version,
-        is_live=(
-            (prompt is None or prompt == live.prompt)
-            and not find_changes(agent, live.fields)
-            and all(skill.is_live for skill in skills)
-        ),
+        agent_is_live=(prompt is None or prompt == live.prompt) and not find_changes(agent, live.fields),
     )

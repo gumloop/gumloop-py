@@ -15,7 +15,7 @@ def _check(tmp_path: Path, paths: dict[str, list[str]]) -> subprocess.CompletedP
 
 
 def test_a_route_with_no_method_fails_by_name(tmp_path: Path) -> None:
-    covered = {"/agents/{agent_id}/triggers/{trigger_id}": ["patch"], "/skills/{skill_id}/versions": ["get", "post"]}
+    covered = {"/agents/{agent_id}/triggers/{trigger_id}": ["patch"], "/skills/{skill_id}/versions": ["get"]}
     assert _check(tmp_path, covered).returncode == 0
 
     gaps = {"/agents/{agent_id}/made-up": ["get"], "/teams/{team_id}/made-up": ["get"]}

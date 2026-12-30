@@ -24,7 +24,6 @@ from gumloop.cli.commands._item_access import show_item_access
 from gumloop.cli.commands._run import Cursor
 from gumloop.cli.commands._run import JsonOutput
 from gumloop.cli.commands._run import Limit
-from gumloop.cli.commands._run import VersionState
 from gumloop.cli.commands._run import run_command
 from gumloop.cli.commands._table import print_line
 from gumloop.cli.commands._table import print_next_cursor
@@ -169,7 +168,10 @@ def create_skill(
 
 @skills_app.command(
     "update",
-    epilog="Example:\n  gumloop skills update skill_abc ./new-version.md",
+    epilog=(
+        "Examples:\n  gumloop skills update skill_abc ./new-version.md\n"
+        "  gumloop skills update skill_abc ./SKILL.md --version 3"
+    ),
 )
 def update_skill(
     ctx: typer.Context,
@@ -183,6 +185,10 @@ def update_skill(
             readable=True,
         ),
     ],
+    version: Annotated[
+        int | None,
+        typer.Option("--version", help="The skill's version you last read. Refused if the skill changed since."),
+    ] = None,
     json_output: Annotated[
         bool,
         typer.Option("--json", help="Print the raw SDK response as JSON."),
@@ -193,7 +199,9 @@ def update_skill(
     try:
         payload_files = _read_skill_files(files)
 
-        response = cli.call_with_refresh(lambda client: client.skills.update(skill_id, files=payload_files))
+        response = cli.call_with_refresh(
+            lambda client: client.skills.update(skill_id, files=payload_files, version=version)
+        )
     except GumloopError as error:
         exit_with_error(error, json_output=json_output)
 
@@ -331,15 +339,9 @@ def _show_versions(response: SkillVersionListResponse) -> None:
         print_line("No skill versions found.")
     else:
         print_rows(
-            ["ID", "VERSION", "DEPLOYED", "CREATED", "MADE FROM"],
+            ["ID", "VERSION", "DEPLOYED", "CREATED"],
             [
-                [
-                    version.id,
-                    str(version.major_version),
-                    "yes" if version.is_deployed else "no",
-                    version.created_at,
-                    version.base_version_id,
-                ]
+                [version.id, str(version.major_version), "yes" if version.is_deployed else "no", version.created_at]
                 for version in response.data
             ],
         )
@@ -350,8 +352,6 @@ def _show_version(response: SkillVersionResponse) -> None:
     version = response.version
     print_line(f"Version {version.id} of skill {version.skill_id}")
     print_line(f"  deployed: {'yes' if version.is_deployed else 'no'}")
-    if version.base_version_id:
-        print_line(f"  draft made from: {version.base_version_id}")
     if version.created_at:
         print_line(f"  created_at: {version.created_at}")
     if response.changes:
@@ -360,19 +360,18 @@ def _show_version(response: SkillVersionResponse) -> None:
             print_line(f"    {file.status}\t{file.filename}")
 
 
-@skills_app.command("versions", epilog="Example:\n  gumloop skills versions skill_abc --state draft")
+@skills_app.command("versions", epilog="Example:\n  gumloop skills versions skill_abc")
 def list_skill_versions(
     ctx: typer.Context,
     skill_id: SkillId,
-    state: VersionState = None,
     limit: Limit = None,
     cursor: Cursor = None,
     json_output: JsonOutput = False,
 ) -> None:
-    """List a skill's versions. Drafts are listed only with --state draft."""
+    """List a skill's versions."""
     run_command(
         ctx,
-        lambda client: client.skills.list_versions(skill_id, state=state, page_size=limit, cursor=cursor),
+        lambda client: client.skills.list_versions(skill_id, page_size=limit, cursor=cursor),
         json_output,
         _show_versions,
     )
@@ -389,38 +388,15 @@ def get_skill_version(
     run_command(ctx, lambda client: client.skills.get_version(skill_id, version_id), json_output, _show_version)
 
 
-@skills_app.command("draft", epilog="Example:\n  gumloop skills draft skill_abc ./SKILL.md")
-def save_skill_draft(
-    ctx: typer.Context,
-    skill_id: SkillId,
-    files: Annotated[
-        list[Path],
-        typer.Argument(help="Every file the draft should have.", exists=True, dir_okay=False, readable=True),
-    ],
-    json_output: JsonOutput = False,
-) -> None:
-    """Save files as a draft version. The live skill stays as it is."""
-    try:
-        payload_files = _read_skill_files(files)
-    except GumloopError as error:
-        exit_with_error(error, json_output=json_output)
-
-    def show(response: SkillVersionResponse) -> None:
-        print_line(f"Saved draft {response.version.id}. The live skill did not change.")
-        print_line(f"  Make it live: gumloop skills deploy {skill_id} {response.version.id}")
-
-    run_command(ctx, lambda client: client.skills.save_draft_version(skill_id, payload_files), json_output, show)
-
-
 @skills_app.command("deploy", epilog="Example:\n  gumloop skills deploy skill_abc version_123")
 def deploy_skill_version(
     ctx: typer.Context,
     skill_id: SkillId,
-    version_id: Annotated[str, typer.Argument(help="Draft to make live, or earlier version to go back to.")],
+    version_id: Annotated[str, typer.Argument(help="Earlier version to go back to.")],
     yes: Yes = False,
     json_output: JsonOutput = False,
 ) -> None:
-    """Make a draft live, or go back to an earlier version."""
+    """Go back to an earlier version of a skill."""
     confirm_or_exit(
         warning=f"This makes version {version_id} live for every agent that uses skill {skill_id}.",
         question=f"Make version {version_id} live?",

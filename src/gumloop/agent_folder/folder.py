@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
@@ -16,6 +17,7 @@ from gumloop.agent_folder.content import parse_prompt
 from gumloop.agent_folder.paths import check_relative_path
 from gumloop.agent_folder.paths import resolve_inside
 from gumloop.agent_folder.state import FolderState
+from gumloop.agent_folder.state import SkillState
 from gumloop.errors import GumloopError
 
 
@@ -97,12 +99,13 @@ def _list_unknown_skills(root: Path, state: FolderState) -> list[str]:
     return sorted(name for name in found if name not in known and not name.startswith("."))
 
 
-def read_local(root: Path, state: FolderState) -> LocalFiles:
+def read_local(root: Path, state: FolderState, arriving: Mapping[str, SkillState] | None = None) -> LocalFiles:
     prompt = _read_file(root, PROMPT)
+    skills = {**(arriving or {}), **state.skills}
     return LocalFiles(
         prompt=None if prompt is None else parse_prompt(prompt),
         agent=_read_agent(root),
-        skills={skill_id: _read_skill(root, skill.directory) for skill_id, skill in state.skills.items()},
+        skills={skill_id: _read_skill(root, skill.directory) for skill_id, skill in skills.items()},
         triggers=_read_items(root, TRIGGERS),
         rules=_read_items(root, RULES),
         unknown_skills=_list_unknown_skills(root, state),

@@ -20,14 +20,14 @@ from gumloop.agent_folder.caller import Caller
 from gumloop.agent_folder.content import TESTS
 from gumloop.agent_folder.content import dump_json
 from gumloop.agent_folder.content import fingerprint
+from gumloop.agent_folder.errors import FolderConflictError
+from gumloop.agent_folder.errors import describe_error
 from gumloop.agent_folder.live import LiveAgent
 from gumloop.agent_folder.paths import resolve_inside
 from gumloop.agent_folder.plan import Plan
 from gumloop.agent_folder.state import FolderState
-from gumloop.agent_folder.state import TestedState
 from gumloop.errors import APIStatusError
 from gumloop.errors import GumloopError
-from gumloop.errors import describe_error
 from gumloop.spec import DecisionsNoulAnswer
 from gumloop.types import Session
 
@@ -91,13 +91,6 @@ class TestRun:
     key: str
 
 
-@dataclass(frozen=True)
-class Target:
-    agent_id: str
-    version_id: str | None
-    key: str
-
-
 def load_tests(root: Path) -> TestFile:
     path = resolve_inside(root, TESTS)
     try:
@@ -114,48 +107,19 @@ def load_tests(root: Path) -> TestFile:
         raise GumloopError(f"{TESTS} cannot be used. {'; '.join(problems)}") from error
 
 
-def make_target(state: FolderState, plan: Plan, live: LiveAgent) -> Target:
-    skills = {skill_id: skill.version_id for skill_id, skill in live.skills.items()}
-    if not plan.has_draft or plan.is_live:
-        return Target(state.agent_id, None, fingerprint(["live", live.source.version, skills]))
-    if state.draft is None or state.draft.fingerprint != plan.fingerprint:
-        raise GumloopError("This folder has no saved draft for its current files.")
-    return Target(state.agent_id, state.draft.version_id, fingerprint(["draft", state.draft.version_id, skills]))
-
-
-def _identify_test_round(target: Target, tests: TestFile) -> str:
-    return fingerprint([target.key, tests.model_dump(mode="json")])
-
-
-def record_results(root: Path, state: FolderState, target: Target, tests: TestFile, results: list[RunResult]) -> None:
-    outcomes = [result.outcome for result in results]
-    state.tested = TestedState(
-        fingerprint=_identify_test_round(target, tests),
-        passed=outcomes.count("pass"),
-        failed=outcomes.count("fail"),
-        not_judged=outcomes.count("could_not_judge"),
-    )
-    state.save(root)
-
-
-def describe_tested(root: Path, state: FolderState, plan: Plan, live: LiveAgent) -> str:
-    if not plan.has_draft:
-        return "Tests do not cover triggers and rules."
-    if plan.is_live:
-        return "The prompt, settings and skills are already live."
-    untested = "UNTESTED: `gumloop agents test` has not run on these files."
-    if state.tested is None or state.draft is None or state.draft.fingerprint != plan.fingerprint:
-        return untested
-    try:
-        tests = load_tests(root)
-    except GumloopError:
-        return untested
-    if state.tested.fingerprint != _identify_test_round(make_target(state, plan, live), tests):
-        return untested
-    return (
-        f"Tested: {state.tested.passed} passed, {state.tested.failed} failed,"
-        f" {state.tested.not_judged} could not be judged."
-    )
+def check_tested_files_are_live(plan: Plan) -> None:
+    if plan.changed_live:
+        raise FolderConflictError(
+            f"The live agent changed since you pulled: {', '.join(plan.changed_live)}. Tests run on the live agent,"
+            " so they would not test these files, and nothing was started. Pull first, then test."
+        )
+    not_live = plan.list_not_live()
+    if not_live:
+        raise GumloopError(
+            f"This folder has changes that are not live: {'; '.join(not_live)}. Tests run on the live agent, so they"
+            " would not test these files, and nothing was started. Push first, or pull with --force to drop the"
+            " changes, then test."
+        )
 
 
 def forget_sessions(root: Path, state: FolderState, runs: list[TestRun]) -> None:
@@ -164,9 +128,10 @@ def forget_sessions(root: Path, state: FolderState, runs: list[TestRun]) -> None
     state.save(root)
 
 
-def list_runs(tests: TestFile, target: Target) -> list[TestRun]:
+def list_runs(tests: TestFile, live: LiveAgent) -> list[TestRun]:
+    versions = [live.source.version, {skill_id: skill.version for skill_id, skill in live.skills.items()}]
     return [
-        TestRun(test=test, number=number, key=f"{fingerprint([target.key, test.name, test.input])}:{number}")
+        TestRun(test=test, number=number, key=f"{fingerprint([versions, test.name, test.input])}:{number}")
         for test in tests.tests
         for number in range(1, test.runs + 1)
     ]
@@ -189,16 +154,15 @@ def list_new_runs(call: Caller, state: FolderState, runs: list[TestRun]) -> list
     ]
 
 
-def _start(call: Caller, root: Path, state: FolderState, target: Target, run: TestRun) -> None:
+def _start(call: Caller, root: Path, state: FolderState, run: TestRun) -> None:
     session_id = state.test_sessions.setdefault(run.key, str(uuid4()))
     state.save(root)
     try:
         call(
             lambda client: client.sessions.create(
-                target.agent_id,
+                state.agent_id,
                 input=run.test.input,
                 session_id=session_id,
-                agent_version_id=target.version_id,
                 name=f"Test: {run.test.name}"[:256],
             )
         )
@@ -246,21 +210,17 @@ def _judge(call: Caller, tests: TestFile, expect: str, messages: list[dict[str, 
     return answer.noul
 
 
-def _find_unfinished_reason(session: Session, target: Target) -> str | None:
+def _find_unfinished_reason(session: Session) -> str | None:
     if session.state in RUNNING_STATES:
         return "the session is still running, so run the tests again later"
     if session.state == "approval_required":
         return "the session is waiting for a person to answer it"
-    if session.agent_version_id != target.version_id:
-        return "the session did not run on this version"
     if session.state not in ("completed", "failed"):
         return f"the session is {session.state or 'in an unknown state'}"
     return None
 
 
-def _score(
-    call: Caller, tests: TestFile, target: Target, run: TestRun, session: Session, team_id: str | None
-) -> RunResult:
+def _score(call: Caller, tests: TestFile, run: TestRun, session: Session, team_id: str | None) -> RunResult:
     test = run.test
     result = RunResult(
         test=test.name,
@@ -271,7 +231,7 @@ def _score(
         credits_under=test.credits_under,
         session_id=session.id,
     )
-    if reason := _find_unfinished_reason(session, target):
+    if reason := _find_unfinished_reason(session):
         return result.model_copy(update={"reason": reason})
     if session.state == "failed":
         return result.model_copy(update={"outcome": "fail", "reason": "the session failed"})
@@ -294,7 +254,7 @@ def run_tests(
     root: Path,
     state: FolderState,
     tests: TestFile,
-    target: Target,
+    runs: list[TestRun],
     *,
     new_runs: list[TestRun],
     timeout: float,
@@ -302,14 +262,13 @@ def run_tests(
     report: Callable[[RunResult], None] = lambda _: None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> list[RunResult]:
-    runs = list_runs(tests, target)
     for run in new_runs:
-        _start(call, root, state, target, run)
+        _start(call, root, state, run)
     deadline = time.monotonic() + timeout
     results = []
     for run in runs:
         session = _wait(call, state.test_sessions[run.key], deadline=deadline, sleep=sleep)
-        result = _score(call, tests, target, run, session, team_id)
+        result = _score(call, tests, run, session, team_id)
         report(result)
         results.append(result)
     return results

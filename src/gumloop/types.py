@@ -1212,7 +1212,6 @@ class AgentVersionSummary(_Model):
     major_version: int
     name: str
     is_deployed: bool | None = None
-    base_version_id: str | None = None
     created_at: str | None = None
     creator: CreatorPayload | None = None
 
@@ -1286,31 +1285,6 @@ class AgentVersionsResponse(_Model):
     next_cursor: str | None = None
 
 
-class AgentVersionSkillOperation(_Model):
-    skill_id: str
-    operation: Literal["attach", "detach"]
-    version_id: str | None = None
-
-
-class AgentVersionKnowledgeSourceOperation(_Model):
-    connector_id: str
-    operation: Literal["upsert", "detach"]
-    config: KnowledgeSourceScope | None = None
-
-
-class AgentVersionCreateRequest(_Model):
-    name: str | None = None
-    model_name: str | None = None
-    description: str | None = None
-    system_prompt: str | None = None
-    tools: list[AgentTool] | None = None
-    resources: list[dict[str, Any]] | None = None
-    metadata: AgentMetadata | None = None
-    skills: list[AgentVersionSkillOperation] | None = None
-    knowledge_sources: list[AgentVersionKnowledgeSourceOperation] | None = None
-    version: int | None = None
-
-
 class AgentMoveResponse(AgentResponse):
     deleted_trigger_count: int | None = None
     unshared_skill_ids: list[str] = Field(default_factory=list)
@@ -1318,6 +1292,7 @@ class AgentMoveResponse(AgentResponse):
 
 class AgentVersionDeployResponse(AgentResponse):
     disconnected_tools: list[str] = Field(default_factory=list)
+    restored_skill_ids: list[str] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -1841,6 +1816,8 @@ class Skill(_Model):
     major_version: int | None = None
     is_deployed: bool | None = None
     version_created_at: str | None = None
+    can_edit: bool | None = None
+    read_only_reason: str | None = None
     creator: CreatorPayload | None = None
 
 
@@ -1971,7 +1948,6 @@ class SkillVersionSummary(_Model):
     skill_id: str
     major_version: int
     is_deployed: bool | None = None
-    base_version_id: str | None = None
     created_at: str | None = None
     creator: CreatorPayload | None = None
 

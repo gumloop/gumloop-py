@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Annotated
+from typing import Literal
 
 import typer
 
@@ -8,20 +9,14 @@ from gumloop import GumloopError
 from gumloop.cli.commands._confirmation import Yes
 from gumloop.cli.commands._confirmation import confirm_or_exit
 from gumloop.cli.commands._run import AgentId
-from gumloop.cli.commands._run import Args
-from gumloop.cli.commands._run import ArgsFile
-from gumloop.cli.commands._run import ArgsJson
 from gumloop.cli.commands._run import JsonOutput
-from gumloop.cli.commands._run import read_request
 from gumloop.cli.commands._run import run_command
 from gumloop.cli.commands._run import run_reviewed_command
 from gumloop.cli.commands._table import print_line
-from gumloop.cli.commands._text_input import resolve_system_prompt
 from gumloop.cli.errors import exit_with_error
 from gumloop.types import AgentMoveResponse
 from gumloop.types import AgentResponse
 from gumloop.types import AgentVersionDeployResponse
-from gumloop.types import AgentVersionResponse
 
 agent_versions_app = typer.Typer()
 
@@ -35,72 +30,21 @@ def _workspace(team_id: str | None) -> str:
     return f"team {team_id}" if team_id else "your personal workspace"
 
 
-@agent_versions_app.command(
-    "draft",
-    epilog=(
-        "Examples:\n"
-        "  gumloop agents draft agent_abc --system-prompt-file prompt.md\n"
-        "  gumloop agents draft agent_abc --args-json"
-        ' \'{"skills":[{"skill_id":"skill_1","operation":"attach","version_id":"version_9"}]}\''
-    ),
-)
-def save_draft(
-    ctx: typer.Context,
-    agent_id: AgentId,
-    args_json: ArgsJson = None,
-    args_file: ArgsFile = None,
-    args: Args = None,
-    name: Annotated[str | None, typer.Option("--name")] = None,
-    model: Annotated[str | None, typer.Option("--model")] = None,
-    description: Annotated[str | None, typer.Option("--description")] = None,
-    system_prompt: Annotated[str | None, typer.Option("--system-prompt", help="Inline system prompt text.")] = None,
-    system_prompt_file: Annotated[
-        str | None, typer.Option("--system-prompt-file", help="Path to a file containing the system prompt.")
-    ] = None,
-    version: ExpectedVersion = None,
-    json_output: JsonOutput = False,
-) -> None:
-    """Save changes as a draft version. The live agent stays as it is."""
-    request = read_request(args_json, args_file, args, json_output)
-    try:
-        resolved_prompt = resolve_system_prompt(system_prompt, system_prompt_file)
-    except GumloopError as error:
-        exit_with_error(error, json_output=json_output)
-
-    def show(response: AgentVersionResponse) -> None:
-        version_id = response.version.id
-        print_line(f"Saved draft {version_id}. The live agent did not change.")
-        print_line(f"  Try it: gumloop sessions create {agent_id} --version-id {version_id} --input 'Hello'")
-        print_line(f"  Make it live: gumloop agents deploy {agent_id} {version_id}")
-
-    run_command(
-        ctx,
-        lambda client: client.agents.save_draft_version(
-            agent_id,
-            request,
-            name=name,
-            model_name=model,
-            description=description,
-            system_prompt=resolved_prompt,
-            version=version,
-        ),
-        json_output,
-        show,
-    )
-
-
 @agent_versions_app.command("deploy", epilog="Example:\n  gumloop agents deploy agent_abc version_123")
 def deploy(
     ctx: typer.Context,
     agent_id: AgentId,
-    version_id: Annotated[str, typer.Argument(help="Draft to make live, or earlier version to go back to.")],
+    version_id: Annotated[str, typer.Argument(help="Earlier version to go back to.")],
     version: ExpectedVersion = None,
     yes: Yes = False,
     json_output: JsonOutput = False,
 ) -> None:
-    """Make a draft live, or go back to an earlier version."""
+    """Go back to an earlier version, with the text its skills had then where the version recorded it."""
     confirm_or_exit(
-        warning=f"This makes version {version_id} live for everyone who uses agent {agent_id}.",
+        warning=(
+            f"This makes version {version_id} live for everyone who uses agent {agent_id}. Where the version"
+            " recorded the text of its skills, that text comes back too, for every agent that uses them."
+        ),
         question=f"Make version {version_id} live?",
         yes=yes,
         json_output=json_output,
@@ -113,6 +57,8 @@ def deploy(
                 "  These tools came back without their account, because the agent can no longer use it: "
                 + ", ".join(response.disconnected_tools)
             )
+        if response.restored_skill_ids:
+            print_line(f"  Skills whose earlier text came back: {', '.join(response.restored_skill_ids)}")
 
     run_reviewed_command(
         ctx,
@@ -146,7 +92,13 @@ def clone(
     )
 
 
-@agent_versions_app.command("move", epilog="Example:\n  gumloop agents move agent_abc --destination-team-id team_1")
+@agent_versions_app.command(
+    "move",
+    epilog=(
+        "Examples:\n  gumloop agents move agent_abc --destination-team-id team_1\n"
+        "  gumloop agents move agent_abc --personal --skills share"
+    ),
+)
 def move(
     ctx: typer.Context,
     agent_id: AgentId,
@@ -154,6 +106,10 @@ def move(
         str | None, typer.Option("--destination-team-id", help="Team to move the agent to.")
     ] = None,
     personal: Annotated[bool, typer.Option("--personal", help="Move the agent to your personal workspace.")] = False,
+    skills: Annotated[
+        Literal["copy", "move", "share"] | None,
+        typer.Option("--skills", help="What happens to the agent's skills. Defaults to copy."),
+    ] = None,
     yes: Yes = False,
     json_output: JsonOutput = False,
 ) -> None:
@@ -184,7 +140,9 @@ def move(
 
     run_reviewed_command(
         ctx,
-        lambda client, codes: client.agents.move(agent_id, destination_team_id, confirmed_warnings=codes),
+        lambda client, codes: client.agents.move(
+            agent_id, destination_team_id, skills=skills, confirmed_warnings=codes
+        ),
         question=f"Move agent {agent_id} to {destination}?",
         yes=yes,
         json_output=json_output,

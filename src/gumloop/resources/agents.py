@@ -11,7 +11,6 @@ from uuid import uuid4
 
 from gumloop._http import AsyncHttpClient
 from gumloop._http import HttpClient
-from gumloop.errors import GumloopError
 from gumloop.resources._item_access import item_access_body
 from gumloop.resources._wire import comma_separated
 from gumloop.resources._wire import confirmation_headers
@@ -85,7 +84,6 @@ from gumloop.types import AgentTriggerUpdateRequest
 from gumloop.types import AgentTriggerWebhookUrlResponse
 from gumloop.types import AgentUpdateRequest
 from gumloop.types import AgentUserSettingsResponse
-from gumloop.types import AgentVersionCreateRequest
 from gumloop.types import AgentVersionDeployResponse
 from gumloop.types import AgentVersionResponse
 from gumloop.types import AgentVersionsResponse
@@ -118,12 +116,6 @@ def _knowledge_scope_body(config: KnowledgeSourceScope | Mapping[str, Any] | Non
         return {"config": None}
     scope = config if isinstance(config, KnowledgeSourceScope) else KnowledgeSourceScope.model_validate(config)
     return {"config": scope.model_dump(exclude_unset=True)}
-
-
-def _versions_in_state(response: AgentVersionsResponse, state: str | None) -> AgentVersionsResponse:
-    if state == "draft" and any(version.base_version_id is None for version in response.versions):
-        raise GumloopError("This Gumloop server cannot list drafts yet. It returned live versions instead.")
-    return response
 
 
 class Agents:
@@ -160,16 +152,16 @@ class Agents:
         self,
         agent_id: str,
         *,
-        state: Literal["live", "draft"] | None = None,
         page_size: int | None = None,
         cursor: str | None = None,
         team_id: str | None = None,
     ) -> AgentVersionsResponse:
-        data = self._client.get(
-            f"agents/{agent_id}/versions",
-            params={"state": state, "page_size": page_size, "cursor": cursor, "team_id": team_id},
+        return AgentVersionsResponse.model_validate(
+            self._client.get(
+                f"agents/{agent_id}/versions",
+                params={"page_size": page_size, "cursor": cursor, "team_id": team_id},
+            )
         )
-        return _versions_in_state(AgentVersionsResponse.model_validate(data), state)
 
     def get_version(
         self,
@@ -456,18 +448,6 @@ class Agents:
             self._client.get(f"agents/{agent_id}/evaluations/{evaluation_id}")
         )
 
-    def save_draft_version(
-        self,
-        agent_id: str,
-        request: AgentVersionCreateRequest | Mapping[str, Any] | None = None,
-        **kwargs: Any,
-    ) -> AgentVersionResponse:
-        return AgentVersionResponse.model_validate(
-            self._client.post(
-                f"agents/{path_id(agent_id)}/versions", json=AgentVersionCreateRequest.build(request, **kwargs)
-            )
-        )
-
     def deploy_version(
         self,
         agent_id: str,
@@ -494,12 +474,13 @@ class Agents:
         agent_id: str,
         destination_team_id: str | None,
         *,
+        skills: Literal["copy", "move", "share"] | None = None,
         confirmed_warnings: str | Sequence[str] | None = None,
     ) -> AgentMoveResponse:
         return AgentMoveResponse.model_validate(
             self._client.post(
                 f"agents/{path_id(agent_id)}/move",
-                json={"destination_team_id": destination_team_id},
+                json={"destination_team_id": destination_team_id, **without_none({"skills": skills})},
                 extra_headers=confirmation_headers(confirmed_warnings),
             )
         )
@@ -986,7 +967,7 @@ class Agents:
     ) -> AgentSlackBotListResponse:
         return AgentSlackBotListResponse.model_validate(
             self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack_bot", params={"page_size": page_size, "cursor": cursor}
+                f"agents/{path_id(agent_id)}/channels/slack-bot", params={"page_size": page_size, "cursor": cursor}
             )
         )
 
@@ -995,7 +976,7 @@ class Agents:
     ) -> AgentSlackBotOptionListResponse:
         return AgentSlackBotOptionListResponse.model_validate(
             self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack_bot/available",
+                f"agents/{path_id(agent_id)}/channels/slack-bot/available",
                 params={"page_size": page_size, "cursor": cursor},
             )
         )
@@ -1005,7 +986,7 @@ class Agents:
     ) -> AgentSlackBotAccountListResponse:
         return AgentSlackBotAccountListResponse.model_validate(
             self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack_bot/accounts",
+                f"agents/{path_id(agent_id)}/channels/slack-bot/accounts",
                 params={"page_size": page_size, "cursor": cursor},
             )
         )
@@ -1020,13 +1001,13 @@ class Agents:
         if not body.get("id"):
             body["id"] = str(uuid4())
         return AgentSlackBotInstall.model_validate(
-            self._client.post(f"agents/{path_id(agent_id)}/channels/slack_bot", json=body)
+            self._client.post(f"agents/{path_id(agent_id)}/channels/slack-bot", json=body)
         )
 
     def install_slack_bot(self, agent_id: str, bot_id: str, *, team_id: str | None = None) -> AgentSlackBotInstall:
         return AgentSlackBotInstall.model_validate(
             self._client.post(
-                f"agents/{path_id(agent_id)}/channels/slack_bot/{path_id(bot_id)}/install",
+                f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}/install",
                 json=without_none({"team_id": team_id}),
             )
         )
@@ -1034,14 +1015,14 @@ class Agents:
     def add_slack_bot(self, agent_id: str, bot_id: str, *, is_default: bool | None = None) -> AgentChannel:
         return AgentChannel.model_validate(
             self._client.put(
-                f"agents/{path_id(agent_id)}/channels/slack_bot/{path_id(bot_id)}",
+                f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}",
                 json=without_none({"is_default": is_default}),
             )
         )
 
     def remove_slack_bot(self, agent_id: str, bot_id: str) -> AgentChannel:
         return AgentChannel.model_validate(
-            self._client.delete(f"agents/{path_id(agent_id)}/channels/slack_bot/{path_id(bot_id)}")
+            self._client.delete(f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}")
         )
 
     def run_trigger(self, agent_id: str, trigger_id: str, *, event_id: str | None = None) -> AgentTriggerRunResponse:
@@ -1142,16 +1123,15 @@ class AsyncAgents:
         self,
         agent_id: str,
         *,
-        state: Literal["live", "draft"] | None = None,
         page_size: int | None = None,
         cursor: str | None = None,
         team_id: str | None = None,
     ) -> AgentVersionsResponse:
         data = await self._client.get(
             f"agents/{agent_id}/versions",
-            params={"state": state, "page_size": page_size, "cursor": cursor, "team_id": team_id},
+            params={"page_size": page_size, "cursor": cursor, "team_id": team_id},
         )
-        return _versions_in_state(AgentVersionsResponse.model_validate(data), state)
+        return AgentVersionsResponse.model_validate(data)
 
     async def get_version(
         self,
@@ -1420,18 +1400,6 @@ class AsyncAgents:
         data = await self._client.get(f"agents/{agent_id}/evaluations/{evaluation_id}")
         return EvaluationResultResponse.model_validate(data)
 
-    async def save_draft_version(
-        self,
-        agent_id: str,
-        request: AgentVersionCreateRequest | Mapping[str, Any] | None = None,
-        **kwargs: Any,
-    ) -> AgentVersionResponse:
-        return AgentVersionResponse.model_validate(
-            await self._client.post(
-                f"agents/{path_id(agent_id)}/versions", json=AgentVersionCreateRequest.build(request, **kwargs)
-            )
-        )
-
     async def deploy_version(
         self,
         agent_id: str,
@@ -1460,12 +1428,13 @@ class AsyncAgents:
         agent_id: str,
         destination_team_id: str | None,
         *,
+        skills: Literal["copy", "move", "share"] | None = None,
         confirmed_warnings: str | Sequence[str] | None = None,
     ) -> AgentMoveResponse:
         return AgentMoveResponse.model_validate(
             await self._client.post(
                 f"agents/{path_id(agent_id)}/move",
-                json={"destination_team_id": destination_team_id},
+                json={"destination_team_id": destination_team_id, **without_none({"skills": skills})},
                 extra_headers=confirmation_headers(confirmed_warnings),
             )
         )
@@ -1962,7 +1931,7 @@ class AsyncAgents:
     ) -> AgentSlackBotListResponse:
         return AgentSlackBotListResponse.model_validate(
             await self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack_bot", params={"page_size": page_size, "cursor": cursor}
+                f"agents/{path_id(agent_id)}/channels/slack-bot", params={"page_size": page_size, "cursor": cursor}
             )
         )
 
@@ -1971,7 +1940,7 @@ class AsyncAgents:
     ) -> AgentSlackBotOptionListResponse:
         return AgentSlackBotOptionListResponse.model_validate(
             await self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack_bot/available",
+                f"agents/{path_id(agent_id)}/channels/slack-bot/available",
                 params={"page_size": page_size, "cursor": cursor},
             )
         )
@@ -1981,7 +1950,7 @@ class AsyncAgents:
     ) -> AgentSlackBotAccountListResponse:
         return AgentSlackBotAccountListResponse.model_validate(
             await self._client.get(
-                f"agents/{path_id(agent_id)}/channels/slack_bot/accounts",
+                f"agents/{path_id(agent_id)}/channels/slack-bot/accounts",
                 params={"page_size": page_size, "cursor": cursor},
             )
         )
@@ -1996,7 +1965,7 @@ class AsyncAgents:
         if not body.get("id"):
             body["id"] = str(uuid4())
         return AgentSlackBotInstall.model_validate(
-            await self._client.post(f"agents/{path_id(agent_id)}/channels/slack_bot", json=body)
+            await self._client.post(f"agents/{path_id(agent_id)}/channels/slack-bot", json=body)
         )
 
     async def install_slack_bot(
@@ -2004,7 +1973,7 @@ class AsyncAgents:
     ) -> AgentSlackBotInstall:
         return AgentSlackBotInstall.model_validate(
             await self._client.post(
-                f"agents/{path_id(agent_id)}/channels/slack_bot/{path_id(bot_id)}/install",
+                f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}/install",
                 json=without_none({"team_id": team_id}),
             )
         )
@@ -2012,14 +1981,14 @@ class AsyncAgents:
     async def add_slack_bot(self, agent_id: str, bot_id: str, *, is_default: bool | None = None) -> AgentChannel:
         return AgentChannel.model_validate(
             await self._client.put(
-                f"agents/{path_id(agent_id)}/channels/slack_bot/{path_id(bot_id)}",
+                f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}",
                 json=without_none({"is_default": is_default}),
             )
         )
 
     async def remove_slack_bot(self, agent_id: str, bot_id: str) -> AgentChannel:
         return AgentChannel.model_validate(
-            await self._client.delete(f"agents/{path_id(agent_id)}/channels/slack_bot/{path_id(bot_id)}")
+            await self._client.delete(f"agents/{path_id(agent_id)}/channels/slack-bot/{path_id(bot_id)}")
         )
 
     async def run_trigger(

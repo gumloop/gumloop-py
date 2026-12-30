@@ -11,7 +11,6 @@ from gumloop import AuthenticationError
 from gumloop import GumloopError
 from gumloop.cli.console import error_console
 from gumloop.cli.console import print_json_error
-from gumloop.errors import describe_error
 
 
 def exit_with_error(error: Exception, *, json_output: bool = False) -> NoReturn:
@@ -19,10 +18,10 @@ def exit_with_error(error: Exception, *, json_output: bool = False) -> NoReturn:
         message = "Not authenticated. Run `gumloop login` to sign in."
         payload: dict[str, Any] = {"error": {"message": message, "type": "authentication_error"}}
     elif isinstance(error, APIStatusError):
-        message = describe_error(error)
+        message = str(error)
         payload = {
             "error": {
-                "message": str(error),
+                "message": message,
                 "status_code": error.status_code,
                 "code": error.code,
                 "type": error.type,

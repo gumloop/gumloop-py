@@ -27,7 +27,7 @@ Environment variables (override stored credentials for one invocation; ideal for
 ```bash
 gumloop agents list [--search q] [--limit n] [--cursor c] [--json]
 gumloop agents get <agent_id> [--json]
-gumloop agents versions <agent_id> [--state live|draft] [--limit n] [--cursor c] [--json]
+gumloop agents versions <agent_id> [--limit n] [--cursor c] [--json]
 gumloop agents export <agent_id> <version_id> [-o file.json]
 gumloop agents create --name NAME --model MODEL [--description d]
     [--system-prompt s | --system-prompt-file f]
@@ -35,11 +35,9 @@ gumloop agents create --name NAME --model MODEL [--description d]
 gumloop agents update <agent_id> [same flags as create] [--is-active | --inactive] [--incognito | --no-incognito]
     [--folder-id id | --no-folder] [--yes]
 gumloop agents delete <agent_id> [--yes] [--json]
-gumloop agents draft <agent_id> [--name n] [--model m] [--description d] [--system-prompt s | --system-prompt-file f]
-    [--args-json '{...}' | --args-file f | --args -] [--version n] [--json]
-gumloop agents deploy <agent_id> <version_id> [--version n] [--yes] [--json]
+gumloop agents deploy <agent_id> <version_id> [--version n] [--yes] [--json]    # go back to an earlier version
 gumloop agents clone <agent_id> [--destination-team-id id] [--json]
-gumloop agents move <agent_id> (--destination-team-id id | --personal) [--yes] [--json]
+gumloop agents move <agent_id> (--destination-team-id id | --personal) [--skills copy|move|share] [--yes] [--json]
 gumloop agents archive|unarchive <agent_id> [--yes] [--json]
 gumloop agents bulk-archive|bulk-unarchive <agent_id>... [--yes] [--json]
 gumloop agents performance <agent_id> [--from date] [--to date] [--by triggers,models,...]
@@ -70,7 +68,7 @@ gumloop agents triggers invite <agent_id> <trigger_id> <email>... [--note text] 
 gumloop agents triggers withdraw-invite|resend-invite <agent_id> <trigger_id> <invite_id> [--json]
 ```
 
-`agents draft` takes skills and Brain sources through JSON: `{"skills":[{"skill_id":"skill_1","operation":"attach","version_id":"version_9"}]}`. Leave out `version_id` to use the skill's live version. `--version` is the agent's version you last read, from `agents get --json`; the call is refused if the agent changed since.
+There are no drafts: `agents update` changes the live agent right away, as saving in the app does. `agents deploy` goes back to an earlier version, and brings back the text each skill had when that version was saved, where the version recorded it. That changes the skill for every agent that uses it, so the server warns first. `--version` on `update` and `deploy` is the agent's version you last read, from `agents get --json`; the call is refused if the agent changed since. `agents move --skills` says what happens to the agent's skills: `copy` (the default), `move` or `share`.
 
 ### An agent in a folder
 
@@ -84,9 +82,9 @@ gumloop agents restore <version_id> [folder] [--force] [--yes] [--json]
 
 - `pull` writes `prompt.md`, `agent.json`, `triggers.json`, `rules.json`, `tests.json` and `skills/<name>/`. Run it again in the folder to refresh it. If a file changed both here and live, nothing is written and the live copy goes to `.gumloop/live`: merge it into your file and pull with `--merged`, or drop your changes with `--force`.
 - Accounts, secrets and webhook addresses are never written to the folder. When a tool uses a chosen account, the `tools` list cannot be pushed from the folder; use `agents attach-mcp-server`.
-- `test` starts real sessions. If a reply is lost, run it again: it reads the session it started and never starts a second one. `--fresh` starts new ones. It exits 1 unless every run passes.
-- `push` makes the tested draft live, then updates triggers and rules. It is refused if someone changed the live agent since the pull. A trigger, rule or file missing from the folder is reported and stays live. New triggers, rules and skills are reported, not created.
-- `restore` brings back a version's prompt, settings, tools and list of skills. It also puts back the text each skill had when this folder last saw that version live, and that changes the skill for every agent that uses it. A skill the folder has no record of keeps its text, and the command says so. Triggers and rules stay as they are.
+- `push` saves the folder to the live agent right away: changed skills first, then the prompt and settings, then triggers and rules. It is refused if someone saved the agent or a changed skill since the pull, and then nothing of that part is written. If a later part is refused, it stops and lists what is live and what is not; fix it and push again. A trigger, rule or file missing from the folder is reported and stays live. New triggers, rules and skills are reported, not created. A skill you may not edit is reported and left out.
+- `test` runs `tests.json` on the live agent, in real sessions that use credits and can send real messages. There is nothing else to run on, so it is refused while the folder has changes that are not pushed, or is behind the live agent. To try a change before it is live, copy the agent with `agents clone` and work on the copy. If a reply is lost, run it again: it reads the session it started and never starts a second one. `--fresh` starts new ones. It exits 1 unless every run passes.
+- `restore` is `agents deploy` for the folder: it makes an earlier version live again, with the text its skills had then where the version recorded it, and refreshes the folder. Bringing a skill's text back changes it for every agent that uses it; the server's warning is shown first. Triggers and rules stay as they are.
 
 `agents performance` splits with `--by`: `triggers`, `models`, `members`, `sources`, `slack_channels`, `use_cases`, `outcomes`, `connectors`, `skills`, `knowledge_sources`, `subagents`, `artifacts`, `changes`. Dates are UTC days and default to the last 30. Parts you may not see are listed under `hidden`.
 
@@ -181,12 +179,11 @@ Sources: `notion`, `google_drive`, `slack`, `github`, `confluence`, `direct_file
 ```bash
 gumloop skills list [--search q] [--server id] [--limit n] [--cursor c] [--json]
 gumloop skills create <file>... [--json]
-gumloop skills update <skill_id> <file>... [--json]        # full replace of all files
+gumloop skills update <skill_id> <file>... [--version n] [--json]    # full replace of all files, live right away
 gumloop skills delete <skill_id> [--yes] [--json]          # refused with --json or without a terminal unless --yes
-gumloop skills versions <skill_id> [--state live|draft] [--limit n] [--cursor c] [--json]
+gumloop skills versions <skill_id> [--limit n] [--cursor c] [--json]
 gumloop skills version <skill_id> <version_id> [--json]
-gumloop skills draft <skill_id> <file>... [--json]         # every file the draft should have
-gumloop skills deploy <skill_id> <version_id> [--yes] [--json]
+gumloop skills deploy <skill_id> <version_id> [--yes] [--json]    # go back to an earlier version
 gumloop skills archive|unarchive <skill_id> [--yes] [--json]
 gumloop skills bulk-archive|bulk-unarchive <skill_id>... [--yes] [--json]
 gumloop skills download <skill_id> [-o path|-] [--version-id v] [--json]

@@ -87,7 +87,7 @@ def _exit_without_reply(session_id: str, error: httpx.HTTPError, *, json_output:
         "  gumloop sessions create agent_abc --input 'Hello!'\n"
         "  gumloop sessions create agent_abc --name 'Invoice 4471' --input 'Reconcile invoice 4471'\n"
         "  echo 'Hi from a file' | gumloop sessions create agent_abc --input-stdin -\n"
-        "  gumloop sessions create agent_abc --version-id version_123 --model auto --input 'Try this draft' --stream"
+        "  gumloop sessions create agent_abc --version-id version_123 --model auto --input 'Try this' --stream"
     ),
 )
 def create_session(
@@ -113,9 +113,7 @@ def create_session(
         bool,
         typer.Option("--incognito", help="Run the session incognito: nothing is saved."),
     ] = False,
-    version_id: Annotated[
-        str | None, typer.Option("--version-id", help="Run a draft or an earlier version of the agent.")
-    ] = None,
+    version_id: Annotated[str | None, typer.Option("--version-id", help="Run an earlier version of the agent.")] = None,
     model: Annotated[str | None, typer.Option("--model", help="Run this session on another model.")] = None,
     effort: Annotated[
         str | None, typer.Option("--effort", help="How hard the model thinks, such as low, medium or high.")

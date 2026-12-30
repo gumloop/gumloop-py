@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
-from typing import Literal
 from urllib.parse import quote
 
 from gumloop._http import AsyncHttpClient
@@ -97,8 +96,12 @@ class Skills:
         self,
         skill_id: str,
         files: Mapping[str, bytes | str] | list[SkillFile],
+        *,
+        version: int | None = None,
     ) -> SkillResponse:
-        return SkillResponse.model_validate(self._client.patch(f"skills/{skill_id}", files=multipart_files(files)))
+        return SkillResponse.model_validate(
+            self._client.patch(f"skills/{skill_id}", data={"version": version}, files=multipart_files(files))
+        )
 
     def download(self, skill_id: str, *, version_id: str | None = None, **kwargs: Any) -> SkillDownloadResponse:
         return SkillDownloadResponse.model_validate(
@@ -130,29 +133,19 @@ class Skills:
         self,
         skill_id: str,
         *,
-        state: Literal["live", "draft"] | None = None,
         page_size: int | None = None,
         cursor: str | None = None,
     ) -> SkillVersionListResponse:
         return SkillVersionListResponse.model_validate(
             self._client.get(
                 f"skills/{path_id(skill_id)}/versions",
-                params={"state": state, "page_size": page_size, "cursor": cursor},
+                params={"page_size": page_size, "cursor": cursor},
             )
         )
 
     def get_version(self, skill_id: str, version_id: str) -> SkillVersionResponse:
         return SkillVersionResponse.model_validate(
             self._client.get(f"skills/{path_id(skill_id)}/versions/{path_id(version_id)}")
-        )
-
-    def save_draft_version(
-        self,
-        skill_id: str,
-        files: Mapping[str, bytes | str] | list[SkillFile],
-    ) -> SkillVersionResponse:
-        return SkillVersionResponse.model_validate(
-            self._client.post(f"skills/{path_id(skill_id)}/versions", files=multipart_files(files))
         )
 
     def deploy_version(self, skill_id: str, version_id: str) -> SkillResponse:
@@ -332,8 +325,10 @@ class AsyncSkills:
         self,
         skill_id: str,
         files: Mapping[str, bytes | str] | list[SkillFile],
+        *,
+        version: int | None = None,
     ) -> SkillResponse:
-        data = await self._client.patch(f"skills/{skill_id}", files=multipart_files(files))
+        data = await self._client.patch(f"skills/{skill_id}", data={"version": version}, files=multipart_files(files))
         return SkillResponse.model_validate(data)
 
     async def download(self, skill_id: str, *, version_id: str | None = None, **kwargs: Any) -> SkillDownloadResponse:
@@ -365,29 +360,19 @@ class AsyncSkills:
         self,
         skill_id: str,
         *,
-        state: Literal["live", "draft"] | None = None,
         page_size: int | None = None,
         cursor: str | None = None,
     ) -> SkillVersionListResponse:
         return SkillVersionListResponse.model_validate(
             await self._client.get(
                 f"skills/{path_id(skill_id)}/versions",
-                params={"state": state, "page_size": page_size, "cursor": cursor},
+                params={"page_size": page_size, "cursor": cursor},
             )
         )
 
     async def get_version(self, skill_id: str, version_id: str) -> SkillVersionResponse:
         return SkillVersionResponse.model_validate(
             await self._client.get(f"skills/{path_id(skill_id)}/versions/{path_id(version_id)}")
-        )
-
-    async def save_draft_version(
-        self,
-        skill_id: str,
-        files: Mapping[str, bytes | str] | list[SkillFile],
-    ) -> SkillVersionResponse:
-        return SkillVersionResponse.model_validate(
-            await self._client.post(f"skills/{path_id(skill_id)}/versions", files=multipart_files(files))
         )
 
     async def deploy_version(self, skill_id: str, version_id: str) -> SkillResponse:

@@ -19,7 +19,6 @@ OWNED, SYNCED = "skill_owned", "skill_synced"
 OTHER_AGENT = "Support bot"
 SHARED_SKILL_WARNING = "agent_version_changes_shared_skill"
 VERSIONED_FIELDS = ("name", "description", "model_name", "system_prompt", "metadata", "tools", "skill_ids")
-CREATED_AT = "2026-12-29T00:00:00Z"
 OK = 200
 
 
@@ -40,7 +39,7 @@ def _error(status: int, code: str, message: str = "Refused.", **details: Any) ->
     return status, {"error": {"code": code, "message": message, "details": details}}
 
 
-def _skill(name: str, body: str, **files: bytes) -> dict[str, bytes]:
+def make_skill(name: str, body: str, **files: bytes) -> dict[str, bytes]:
     return {"SKILL.md": f"---\nname: {name}\ndescription: d\n---\n{body}\n".encode(), **files}
 
 
@@ -95,7 +94,6 @@ class Version:
     id: str
     number: int
     content: dict[str, Any]
-    base_id: str | None = None
     skill_version_ids: dict[str, str] = field(default_factory=dict)
 
 
@@ -111,16 +109,16 @@ class FakeGumloop:
     skill_versions: dict[str, list[Version]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        self.edit_skill(OWNED, make_skill("triage", "Sort mail.", **{"scripts/run.py": b"print(1)\n"}))
+        self.edit_skill(SYNCED, make_skill("policy", "Company rules."))
         self._record_agent()
-        self.edit_skill(OWNED, _skill("triage", "Sort mail.", **{"scripts/run.py": b"print(1)\n"}))
-        self.edit_skill(SYNCED, _skill("policy", "Company rules."))
 
     @property
     def live(self) -> Version:
-        return next(version for version in reversed(self.versions) if version.base_id is None)
+        return self.versions[-1]
 
     def live_skill(self, skill_id: str) -> Version:
-        return next(version for version in reversed(self.skill_versions[skill_id]) if version.base_id is None)
+        return self.skill_versions[skill_id][-1]
 
     def edit_live(self, **fields: Any) -> None:
         self.agent.update(deepcopy(fields))
@@ -128,14 +126,15 @@ class FakeGumloop:
 
     def edit_skill(self, skill_id: str, files: dict[str, bytes]) -> None:
         versions = self.skill_versions.setdefault(skill_id, [])
-        if not versions or self.live_skill(skill_id).content != files:
+        if not versions or versions[-1].content != files:
             versions.append(Version(f"{skill_id}_v{len(versions) + 1}", len(versions) + 1, files))
 
     def _record_agent(self) -> None:
         content = deepcopy({name: self.agent[name] for name in VERSIONED_FIELDS})
         if not self.versions or self.live.content != content:
             number = len(self.versions) + 1
-            self.versions.append(Version(f"version_{number}", number, content))
+            live_skills = {skill_id: self.live_skill(skill_id).id for skill_id in content["skill_ids"]}
+            self.versions.append(Version(f"version_{number}", number, content, live_skills))
 
     def count(self, method: str, pattern: str) -> int:
         return sum(called == method and re.search(pattern, path) is not None for called, path in self.calls)
@@ -162,15 +161,12 @@ class FakeGumloop:
         return [
             ("GET", "/files/(.+)", lambda _, skill_id: (OK, zip_files(self.live_skill(skill_id).content))),
             ("GET", "/agents/agent_1", lambda _: (OK, {"agent": self._describe_agent()})),
+            ("PATCH", "/agents/agent_1", self._save_agent),
             ("GET", "/agents/agent_1/app-rules", lambda _: (OK, {"agent_id": "agent_1", "app_rules": self.rules})),
             ("PATCH", "/agents/agent_1/triggers/(.+)", self._edit_trigger),
-            ("POST", "/agents/agent_1/versions", self._save_draft),
-            ("GET", "/agents/agent_1/versions/([^/]+)", self._read_version),
-            ("GET", "/skills/(.+)/download", self._download),
-            ("GET", "/skills/(.+)/general-access", self._read_general_access),
-            ("GET", "/skills/(.+)/access", self._read_access),
-            ("POST", "/skills/([^/]+)/versions", self._save_skill_draft),
-            ("POST", "/skills/([^/]+)/versions/([^/]+)/deploy", self._deploy_skill),
+            ("GET", "/skills/([^/]+)/download", self._download),
+            ("GET", "/skills/([^/]+)", lambda _, skill_id: (OK, {"skill": self._describe_skill(skill_id)})),
+            ("PATCH", "/skills/([^/]+)", self._save_skill),
             ("POST", "/agents/agent_1/sessions", self._start_session),
             ("GET", "/sessions/([^/]+)", self._read_session),
             ("POST", "/decisions", self._judge),
@@ -179,73 +175,54 @@ class FakeGumloop:
     def _describe_agent(self) -> dict[str, Any]:
         return {**self.agent, "version": self.live.number}
 
-    def _describe_version(self, version: Version) -> dict[str, Any]:
-        composition = {
-            **version.content,
-            "complete": True,
-            "skill_version_ids": version.skill_version_ids,
-            "resources": [],
-        }
+    def _describe_skill(self, skill_id: str) -> dict[str, Any]:
+        live = self.live_skill(skill_id)
         return {
-            "id": version.id,
-            "agent_id": "agent_1",
-            "major_version": version.number,
-            "name": version.content["name"],
-            "is_deployed": version is self.live,
-            "base_version_id": version.base_id,
-            "created_at": CREATED_AT,
-            "composition": composition,
+            "id": skill_id,
+            "name": skill_id,
+            "description": "d",
+            "team_id": "user_1",
+            "version_id": live.id,
+            "major_version": live.number,
+            "can_edit": skill_id != SYNCED,
+            "read_only_reason": "synced_from_github" if skill_id == SYNCED else None,
+            "files": sorted(live.content),
         }
-
-    def _find_version(self, version_id: str) -> Version | None:
-        return next((version for version in self.versions if version.id == version_id), None)
-
-    def _find_skill_version(self, skill_id: str, version_id: str) -> Version:
-        return next(version for version in self.skill_versions[skill_id] if version.id == version_id)
 
     def _edit_trigger(self, body: dict[str, Any], trigger_id: str) -> tuple[int, Any]:
         trigger = next(trigger for trigger in self.agent["triggers"] if trigger["id"] == trigger_id)
         trigger.update(body)
         return OK, {"trigger": trigger}
 
-    def _read_version(self, _: Any, version_id: str) -> tuple[int, Any]:
-        version = self._find_version(version_id)
-        if version is None:
-            return _error(404, "version_not_found", "Version not found.")
-        return OK, {"version": self._describe_version(version), "changes": None}
-
-    def _save_draft(self, body: dict[str, Any]) -> tuple[int, Any]:
+    def _save_agent(self, body: dict[str, Any]) -> tuple[int, Any]:
         if body.get("version") not in (None, self.live.number):
             return _error(409, "agent_version_conflict")
-        content = deepcopy(self.live.content)
-        settings = {**content["metadata"], **(body.get("metadata") or {})}
-        content.update({name: item for name, item in body.items() if name in content})
-        number = len(self.versions) + 1
-        draft = Version(
-            id=f"version_{number}",
-            number=number,
-            content={**content, "metadata": settings},
-            base_id=self.live.id,
-            skill_version_ids={
-                skill["skill_id"]: skill["version_id"] for skill in body.get("skills") or [] if "version_id" in skill
-            },
-        )
-        self.versions.append(draft)
-        return OK, {"version": self._describe_version(draft), "changes": None}
+        fields = {name: item for name, item in body.items() if name in VERSIONED_FIELDS}
+        settings = {**self.agent["metadata"], **(body.get("metadata") or {})}
+        self.edit_live(**{**fields, "metadata": settings})
+        return OK, {"agent": self._describe_agent()}
+
+    def _save_skill(self, body: bytes, skill_id: str) -> tuple[int, Any]:
+        if skill_id == SYNCED:
+            return _error(403, "permission_denied")
+        live = self.live_skill(skill_id)
+        version = re.search(rb'name="version"\r\n\r\n(\d+)', body)
+        if version and int(version[1]) != live.number:
+            return _error(409, "skill_version_conflict", current_version=live.number)
+        self.edit_skill(skill_id, _unzip(body[body.index(b"PK\x03\x04") : body.rindex(b"\r\n--")]))
+        return OK, {"skill": self._describe_skill(skill_id)}
 
     def _deploy(self, body: dict[str, Any], version_id: str, confirmed: str) -> tuple[int, Any]:
         if body.get("version") not in (None, self.live.number):
             return _error(409, "agent_version_conflict")
-        version = self._find_version(version_id)
+        version = next((version for version in self.versions if version.id == version_id), None)
         if version is None:
             return _error(404, "version_not_found", "Version not found.")
-        if version.base_id not in (None, self.live.id) and version.content != self.live.content:
-            return _error(409, "version_outdated")
-        changed = [
-            skill_id
+        restored = {
+            skill_id: next(found for found in self.skill_versions[skill_id] if found.id == skill_version_id).content
             for skill_id, skill_version_id in version.skill_version_ids.items()
-            if self._find_skill_version(skill_id, skill_version_id).content != self.live_skill(skill_id).content
-        ]
+        }
+        changed = [skill_id for skill_id, files in restored.items() if files != self.live_skill(skill_id).content]
         if changed and SHARED_SKILL_WARNING not in confirmed:
             issues = [
                 {
@@ -257,19 +234,10 @@ class FakeGumloop:
             ]
             review = {"action": "deploy", "issues": issues, "required_acknowledgements": [SHARED_SKILL_WARNING]}
             return _error(409, "confirmation_required", review=review)
-        for skill_id, skill_version_id in version.skill_version_ids.items():
-            status, answer = self._deploy_skill(None, skill_id, skill_version_id)
-            if status != OK:
-                return status, answer
+        for skill_id in changed:
+            self.edit_skill(skill_id, restored[skill_id])
         self.edit_live(**version.content)
-        return OK, {"agent": self._describe_agent(), "disconnected_tools": []}
-
-    def _deploy_skill(self, _: Any, skill_id: str, version_id: str) -> tuple[int, Any]:
-        version, live = self._find_skill_version(skill_id, version_id), self.live_skill(skill_id)
-        if version.base_id not in (None, live.id) and version.content != live.content:
-            return _error(409, "version_outdated")
-        self.edit_skill(skill_id, version.content)
-        return OK, {"skill": {"id": skill_id, "name": skill_id, "description": "d", "team_id": "user_1"}}
+        return OK, {"agent": self._describe_agent(), "disconnected_tools": [], "restored_skill_ids": changed}
 
     def _download(self, _: Any, skill_id: str) -> tuple[int, Any]:
         live = self.live_skill(skill_id)
@@ -280,45 +248,21 @@ class FakeGumloop:
             "filename": f"{name[1].decode() if name else skill_id}.skill",
             "media_type": "application/zip",
             "version_id": live.id,
-        }
-
-    def _read_general_access(self, _: Any, skill_id: str) -> tuple[int, Any]:
-        return _error(403, "permission_denied") if skill_id == SYNCED else _error(404, "not_found")
-
-    def _read_access(self, _: Any, skill_id: str) -> tuple[int, Any]:
-        return OK, {"access": {"grants_visibility": "full", "link": "none", "password_protected": False}}
-
-    def _save_skill_draft(self, body: bytes, skill_id: str) -> tuple[int, Any]:
-        files = _unzip(body[body.index(b"PK\x03\x04") : body.rindex(b"\r\n--")])
-        versions, live = self.skill_versions[skill_id], self.live_skill(skill_id)
-        number = len(versions) + 1
-        draft = Version(f"{skill_id}_v{number}", number, files, base_id=live.id)
-        versions.append(draft)
-        return OK, {
-            "version": {
-                "id": draft.id,
-                "skill_id": skill_id,
-                "major_version": number,
-                "is_deployed": False,
-                "base_version_id": live.id,
-                "created_at": CREATED_AT,
-            }
+            "major_version": live.number,
         }
 
     def _start_session(self, body: dict[str, Any]) -> tuple[int, Any] | Exception:
         session_id = body["session_id"]
         if session_id in self.sessions:
             return _error(409, "session_already_exists")
-        version = self._find_version(body.get("agent_version_id") or self.live.id) or self.live
         self.sessions[session_id] = {
             "id": session_id,
             "agent_id": "agent_1",
             "state": "completed",
-            "agent_version_id": body.get("agent_version_id"),
             "usage": {"credit_cost": 120},
             "messages": [
                 {"id": "m1", "role": "user", "content": body["input"]},
-                {"id": "m2", "role": "assistant", "content": version.content["system_prompt"]},
+                {"id": "m2", "role": "assistant", "content": self.agent["system_prompt"]},
             ],
         }
         if self.lose_session_reply:

@@ -44,7 +44,7 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   List agents the authenticated user can see.
 - `gumloop agents get <agent_id> [--json]`
   Show one agent's full configuration.
-- `gumloop agents versions <agent_id> [--state state] [--limit limit] [--cursor cursor] [--json]`
+- `gumloop agents versions <agent_id> [--limit limit] [--cursor cursor] [--json]`
   List immutable versions of an agent.
 - `gumloop agents export <agent_id> <version_id> [-o output]`
   Export one immutable agent version as JSON.
@@ -138,24 +138,22 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Allow delegation to an existing agent in the same workspace.
 - `gumloop agents subagents detach <agent_id> <subagent_id> [--json]`
   Remove an allowed subagent.
-- `gumloop agents draft <agent_id> [--args-json args_json] [--args-file args_file] [--args args] [--name name] [--model model] [--description description] [--system-prompt system_prompt] [--system-prompt-file system_prompt_file] [--version version] [--json]`
-  Save changes as a draft version. The live agent stays as it is.
 - `gumloop agents deploy <agent_id> <version_id> [--version version] [--yes] [--json]`
-  Make a draft live, or go back to an earlier version.
+  Go back to an earlier version, with the text its skills had then where the version recorded it.
 - `gumloop agents clone <agent_id> [--destination-team-id destination_team_id] [--json]`
   Copy an agent's live version into a new agent.
-- `gumloop agents move <agent_id> [--destination-team-id destination_team_id] [--personal] [--yes] [--json]`
+- `gumloop agents move <agent_id> [--destination-team-id destination_team_id] [--personal] [--skills skills] [--yes] [--json]`
   Move an agent to another team or to your personal workspace.
 - `gumloop agents pull [<agent_id>] [<directory>] [--merged] [--force] [--json]`
   Write an agent to a folder you can edit, or refresh that folder.
 - `gumloop agents diff [<directory>] [--json]`
   Compare the folder, the version it was pulled from and the live agent.
 - `gumloop agents test [<directory>] [--timeout timeout] [--fresh] [--yes] [--json]`
-  Save the folder as a draft and run tests.json on it. The live agent stays as it is.
+  Run tests.json on the live agent. Refused while the folder has changes that are not pushed.
 - `gumloop agents push [<directory>] [--yes] [--json]`
-  Make the folder live. Refused if someone changed the live agent since you pulled.
+  Save the folder to the live agent. Refused if someone saved the agent or a skill since you pulled.
 - `gumloop agents restore <version_id> [<directory>] [--force] [--yes] [--json]`
-  Make an earlier version live again, with the skills this folder saw then. Triggers and rules stay as they are.
+  Make an earlier version live again, with the text its skills had then. Triggers and rules stay as they are.
 - `gumloop agents performance <agent_id> [--from start] [--to end] [--by by]... [--interval interval] [--json]`
   Show tasks, people and credits over a period. Defaults to the last 30 days.
 - `gumloop agents activity <agent_id> [--server server_id] [--tool tool_name] [--from start] [--to end] [--limit limit] [--cursor cursor] [--json]`
@@ -388,7 +386,7 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   List skills the authenticated user can see.
 - `gumloop skills create <files>... [--json]`
   Upload one or more files as a new skill.
-- `gumloop skills update <skill_id> <files>... [--json]`
+- `gumloop skills update <skill_id> <files>... [--version version] [--json]`
   Replace the files attached to an existing skill.
 - `gumloop skills delete <skill_id> [--yes] [--json]`
   Delete an existing skill.
@@ -398,14 +396,12 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Show who can access a skill.
 - `gumloop skills set-access <skill_id> [--share share]... [--remove remove]... [--share-team share_team]... [--remove-team remove_team]... [--organization organization] [--link link] [--link-role link_role] [--json]`
   Change who can access a skill.
-- `gumloop skills versions <skill_id> [--state state] [--limit limit] [--cursor cursor] [--json]`
-  List a skill's versions. Drafts are listed only with --state draft.
+- `gumloop skills versions <skill_id> [--limit limit] [--cursor cursor] [--json]`
+  List a skill's versions.
 - `gumloop skills version <skill_id> <version_id> [--json]`
   Show one version of a skill and which files changed.
-- `gumloop skills draft <skill_id> <files>... [--json]`
-  Save files as a draft version. The live skill stays as it is.
 - `gumloop skills deploy <skill_id> <version_id> [--yes] [--json]`
-  Make a draft live, or go back to an earlier version.
+  Go back to an earlier version of a skill.
 - `gumloop skills archive <item_id> [--yes] [--json]`
   Archive one skill. Undo it with unarchive.
 - `gumloop skills unarchive <item_id> [--yes] [--json]`

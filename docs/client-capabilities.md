@@ -9,8 +9,8 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Capability | Python resource | CLI entry point |
 | --- | --- | --- |
 | Agent configuration, attachments, subagents, abilities, evaluations | `client.agents` | `gumloop agents` |
-| Agent versions: list drafts, save a draft, make one live, go back | `client.agents.list_versions`, `save_draft_version`, `deploy_version` | `gumloop agents versions`, `draft`, `deploy` |
-| Keep an agent in a folder: pull, compare, test, push, go back | Built on the client methods | `gumloop agents pull`, `diff`, `test`, `push`, `restore` |
+| Agent versions: list them, go back to one | `client.agents.list_versions`, `get_version`, `deploy_version` | `gumloop agents versions`, `deploy` |
+| Keep an agent in a folder: pull, compare, push, test, go back | Built on the client methods | `gumloop agents pull`, `diff`, `test`, `push`, `restore` |
 | Copy, move, file and archive agents | `client.agents.clone`, `move`, `update(folder_id=...)`, `archive`, `unarchive`, `bulk_archive`, `bulk_unarchive` | `gumloop agents clone`, `move`, `update --folder-id`, `archive`, `unarchive`, `bulk-archive`, `bulk-unarchive` |
 | Agent performance and tool activity | `client.agents.get_performance`, `list_activity` | `gumloop agents performance`, `activity` |
 | Who can use an agent | `client.agents.get_access`, `update_access` | `gumloop agents access`, `set-access` |
@@ -24,7 +24,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | An agent's own Slack bots | `client.agents` Slack bot methods | `gumloop agents slack-bots` |
 | What an agent has learned | `client.agents.query_wiki`, `delete_wiki_fact` | `gumloop agents wiki` |
 | Gumball Pulse | `client.agents.pulse` | `gumloop agents pulse` |
-| Skill versions and archive | `client.skills` version and archive methods | `gumloop skills versions`, `version`, `draft`, `deploy`, `archive`, `unarchive` |
+| Skill versions and archive | `client.skills` version and archive methods | `gumloop skills versions`, `version`, `deploy`, `archive`, `unarchive` |
 | Skill details, files, use, moves, promotion and organization access | `client.skills` detail and organization methods | `gumloop skills get`, `file`, `used-by`, `move`, `promote`, `general-access`, `teams`, `sources` |
 | Session archive and paged messages | `client.sessions` archive methods, `client.sessions.list_messages` | `gumloop sessions archive`, `unarchive`, `messages` |
 | Session subagents, artifacts, evaluation, tags and delete | `client.sessions.list_subagents`, `list_artifacts`, `get_evaluation`, `update_evaluation_tags`, `delete` | `gumloop sessions subagents`, `artifacts`, `evaluation`, `tag`, `delete` |

@@ -36,7 +36,9 @@ show_teams = show_items("id", "name", "role", empty="Not shared with a team.", i
 
 
 def _show_skill(response: SkillDetailResponse) -> None:
-    show_fields("id", "name", "description", "team_id", "version_id", "major_version", "updated_at")(response.skill)
+    show_fields(
+        "id", "name", "description", "team_id", "version_id", "major_version", "updated_at", "read_only_reason"
+    )(response.skill)
     print_line("files:")
     for file in response.skill.files:
         print_line(f"  {file}")

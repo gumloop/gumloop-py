@@ -13,29 +13,27 @@ from gumloop.agent_folder.caller import Caller
 from gumloop.agent_folder.content import describe_agent
 from gumloop.agent_folder.content import describe_rule
 from gumloop.agent_folder.content import describe_trigger
-from gumloop.agent_folder.content import fingerprint
-from gumloop.agent_folder.content import hash_files
 from gumloop.agent_folder.content import index_by_id
 from gumloop.agent_folder.paths import check_relative_path
 from gumloop.errors import APIStatusError
 from gumloop.errors import GumloopError
 from gumloop.types import Agent
+from gumloop.types import Skill
 
 MAX_SKILL_BYTES = 200 * 1024 * 1024
-ORGANIZATION_SKILL = "it belongs to the organization and may be synced from GitHub"
-SHARED_SKILL = "it is shared with you to use, not to edit"
+READ_ONLY_REASONS = {
+    "no_edit_access": "you may use it but not edit it",
+    "synced_from_github": "it is synced from GitHub",
+}
 
 
 @dataclass(frozen=True)
 class LiveSkill:
     skill_id: str
     name: str
-    version_id: str | None
+    version: int | None
+    read_only: str | None
     files: dict[str, bytes]
-
-    @property
-    def fingerprint(self) -> str:
-        return fingerprint(hash_files(self.files))
 
 
 @dataclass(frozen=True)
@@ -67,7 +65,15 @@ def read_archive(content: bytes, *, skill_id: str) -> dict[str, bytes]:
     return files
 
 
+def _describe_read_only(skill: Skill) -> str | None:
+    if skill.can_edit is not False:
+        return None
+    reason = skill.read_only_reason or "the server gave no reason"
+    return READ_ONLY_REASONS.get(reason, reason)
+
+
 def load_skill(call: Caller, skill_id: str) -> LiveSkill:
+    skill = call(lambda client: client.skills.retrieve(skill_id)).skill
     download = call(lambda client: client.skills.download(skill_id))
     try:
         response = httpx.get(download.download_url, follow_redirects=True, timeout=120)
@@ -78,27 +84,10 @@ def load_skill(call: Caller, skill_id: str) -> LiveSkill:
     return LiveSkill(
         skill_id=skill_id,
         name=download.filename.removesuffix(".skill"),
-        version_id=download.version_id,
+        version=download.major_version,
+        read_only=_describe_read_only(skill),
         files=read_archive(response.content, skill_id=skill_id),
     )
-
-
-def find_read_only_reason(call: Caller, skill_id: str) -> str | None:
-    try:
-        call(lambda client: client.skills.get_general_access(skill_id))
-        return ORGANIZATION_SKILL
-    except APIStatusError as error:
-        if error.status_code == 403 and error.code != "api_key_action_required":
-            return ORGANIZATION_SKILL
-        if error.status_code != 404:
-            raise
-    try:
-        access = call(lambda client: client.skills.get_access(skill_id)).access
-    except APIStatusError as error:
-        if error.status_code == 403 and error.code != "api_key_action_required":
-            return SHARED_SKILL
-        raise
-    return SHARED_SKILL if access.grants_visibility == "limited" else None
 
 
 def _load_rules(call: Caller, agent_id: str) -> dict[str, dict[str, Any]] | None:

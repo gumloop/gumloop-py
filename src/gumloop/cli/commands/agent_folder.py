@@ -12,12 +12,9 @@ import typer
 from pydantic import ValidationError
 
 from gumloop.agent_folder.caller import Caller
-from gumloop.agent_folder.caller import wait_out_rate_limits
 from gumloop.agent_folder.diff import FolderDiff
 from gumloop.agent_folder.diff import make_diff
-from gumloop.agent_folder.draft import ensure_draft
-from gumloop.agent_folder.draft import has_saved_draft
-from gumloop.agent_folder.draft import stop_if_moved
+from gumloop.agent_folder.errors import describe_error
 from gumloop.agent_folder.folder import read_local
 from gumloop.agent_folder.live import LiveAgent
 from gumloop.agent_folder.live import load_live
@@ -27,24 +24,20 @@ from gumloop.agent_folder.plan import make_plan
 from gumloop.agent_folder.pull import PullResult
 from gumloop.agent_folder.pull import pull
 from gumloop.agent_folder.push import PushResult
-from gumloop.agent_folder.push import Review
+from gumloop.agent_folder.push import plan_steps
 from gumloop.agent_folder.push import push
-from gumloop.agent_folder.restore import RestorePlan
 from gumloop.agent_folder.restore import RestoreResult
-from gumloop.agent_folder.restore import plan_restore
+from gumloop.agent_folder.restore import check_restore
 from gumloop.agent_folder.restore import restore
-from gumloop.agent_folder.restore import stop_if_unpushed
 from gumloop.agent_folder.state import FolderState
 from gumloop.agent_folder.state import load_state
 from gumloop.agent_folder.state import require_state
 from gumloop.agent_folder.testing import RunResult
-from gumloop.agent_folder.testing import describe_tested
+from gumloop.agent_folder.testing import check_tested_files_are_live
 from gumloop.agent_folder.testing import forget_sessions
 from gumloop.agent_folder.testing import list_new_runs
 from gumloop.agent_folder.testing import list_runs
 from gumloop.agent_folder.testing import load_tests
-from gumloop.agent_folder.testing import make_target
-from gumloop.agent_folder.testing import record_results
 from gumloop.agent_folder.testing import run_tests
 from gumloop.cli.commands._confirmation import Yes
 from gumloop.cli.commands._confirmation import call_with_review
@@ -56,7 +49,6 @@ from gumloop.cli.console import print_json
 from gumloop.cli.context import CliContext
 from gumloop.cli.errors import exit_with_error
 from gumloop.errors import GumloopError
-from gumloop.errors import describe_error
 
 agent_folder_app = typer.Typer()
 
@@ -74,21 +66,6 @@ def _open_folder(root: Path, json_output: bool, *, is_new: bool = False) -> Iter
             yield
     except (GumloopError, ValidationError, httpx.HTTPError, OSError) as error:
         exit_with_error(error, json_output=json_output)
-
-
-def _make_call(ctx: typer.Context) -> Caller:
-    cli: CliContext = ctx.obj
-    return wait_out_rate_limits(cli.call_with_refresh)
-
-
-def _make_review(ctx: typer.Context, *, question: str, yes: bool, json_output: bool) -> Review:
-    return lambda deploy: call_with_review(
-        ctx.obj,
-        lambda client, codes: wait_out_rate_limits(lambda fn: fn(client))(lambda client: deploy(client, codes)),
-        question=question,
-        yes=yes,
-        json_output=json_output,
-    )
 
 
 def _load_plan(call: Caller, root: Path) -> tuple[FolderState, LiveAgent, Plan]:
@@ -115,6 +92,10 @@ def _print_pull(root: Path, result: PullResult) -> None:
     _print_list("Updated:", result.written)
     _print_list("Removed:", result.removed)
     _print_list("Your changes to these were dropped:", result.dropped)
+    _print_list(
+        "Deleted on the live agent. Your edited rows were kept here, and are not on the live agent:",
+        result.deleted_live,
+    )
     _print_list("Read-only:", [f"{path}, because {reason}" for path, reason in result.read_only.items()])
     _print_list("You cannot see these, so they were left out:", result.hidden)
 
@@ -156,7 +137,7 @@ def pull_agent(
     except GumloopError as error:
         exit_with_error(error, json_output=json_output)
     with _open_folder(root, json_output, is_new=True):
-        result = pull(_make_call(ctx), root, chosen_id, merged=merged, force=force)
+        result = pull(ctx.obj.call_with_refresh, root, chosen_id, merged=merged, force=force)
     if json_output:
         print_json({**asdict(result), "directory": str(root)})
     else:
@@ -168,7 +149,7 @@ def diff_agent(ctx: typer.Context, directory: Folder = Path(), json_output: Json
     """Compare the folder, the version it was pulled from and the live agent."""
     root = directory.absolute()
     with _open_folder(root, json_output):
-        _, live, plan = _load_plan(_make_call(ctx), root)
+        _, live, plan = _load_plan(ctx.obj.call_with_refresh, root)
         diff = make_diff(plan, live)
     if json_output:
         print_json(asdict(diff))
@@ -213,57 +194,48 @@ def test_agent(
     yes: Yes = False,
     json_output: JsonOutput = False,
 ) -> None:
-    """Save the folder as a draft and run tests.json on it. The live agent stays as it is."""
+    """Run tests.json on the live agent. Refused while the folder has changes that are not pushed."""
     root = directory.absolute()
     cli: CliContext = ctx.obj
-    call = _make_call(ctx)
+    call = cli.call_with_refresh
     with _open_folder(root, json_output):
         tests = load_tests(root)
         if not tests.tests:
             raise GumloopError(f"tests.json in {root} has no tests. Add one with a name, an input and what to expect.")
         state, live, plan = _load_plan(call, root)
-        stop_if_moved(plan)
-        needs_draft = plan.has_draft and not plan.is_live
-        is_saved = not needs_draft or has_saved_draft(state, plan)
-        if fresh or not is_saved:
-            new_count = sum(test.runs for test in tests.tests)
-        else:
-            new_count = len(list_new_runs(call, state, list_runs(tests, make_target(state, plan, live))))
-        if not json_output:
-            _print_left_out(plan)
-        if new_count:
+        check_tested_files_are_live(plan)
+        runs = list_runs(tests, live)
+        new_runs = runs if fresh else list_new_runs(call, state, runs)
+        target = f"the live agent {live.source.name}, at version {live.source.version}"
+        if new_runs:
             confirm_or_exit(
                 warning=(
-                    f"This starts {new_count} real session(s). They use credits, and anything the agent sends or"
-                    " changes in them is real."
+                    f"These tests run on {target}: there is nothing else to run them on. This starts"
+                    f" {len(new_runs)} real session(s). They use credits, and anything the agent sends or changes in"
+                    " them is real."
                 ),
                 question="Start them?",
                 yes=yes,
                 json_output=json_output,
             )
-        if needs_draft:
-            ensure_draft(call, root, state, plan, live)
-        target = make_target(state, plan, live)
-        runs = list_runs(tests, target)
         if fresh:
             forget_sessions(root, state, runs)
         if not json_output:
-            print_line(f"Testing {f'draft {target.version_id}' if target.version_id else 'the live version'}.")
+            print_line(f"Testing {target}.")
         results = run_tests(
             call,
             root,
             state,
             tests,
-            target,
-            new_runs=list_new_runs(call, state, runs),
+            runs,
+            new_runs=new_runs,
             timeout=timeout,
             team_id=cli.effective_team_id,
             report=(lambda _: None) if json_output else _print_result,
         )
-        record_results(root, state, target, tests, results)
     passed = sum(result.outcome == "pass" for result in results)
     if json_output:
-        print_json({"version_id": target.version_id, "results": [result.model_dump(mode="json") for result in results]})
+        print_json({"version": live.source.version, "results": [result.model_dump(mode="json") for result in results]})
     else:
         failed = sum(result.outcome == "fail" for result in results)
         print_line(f"{passed} passed, {failed} failed, {len(results) - passed - failed} could not be judged.")
@@ -295,33 +267,33 @@ def _print_push(result: PushResult, problem: str | None) -> None:
 def push_agent(
     ctx: typer.Context, directory: Folder = Path(), yes: Yes = False, json_output: JsonOutput = False
 ) -> None:
-    """Make the folder live. Refused if someone changed the live agent since you pulled."""
+    """Save the folder to the live agent. Refused if someone saved the agent or a skill since you pulled."""
     root = directory.absolute()
-    call = _make_call(ctx)
+    call = ctx.obj.call_with_refresh
     with _open_folder(root, json_output):
         state, live, plan = _load_plan(call, root)
-        stop_if_moved(plan)
-        tested = describe_tested(root, state, plan, live)
+        steps = plan_steps(call, root, state, plan, live)
         if not json_output:
             _print_list("Changes:", plan.list_changed_here())
             _print_left_out(plan)
         if plan.is_empty:
             result = PushResult(version=live.source.version)
         else:
-            question = "Make these changes live?"
             confirm_or_exit(
-                warning=f"{tested} This changes agent {live.source.name} for everyone who uses it.",
-                question=question,
+                warning=(
+                    f"This changes agent {live.source.name} at once, for everyone who uses it. Nothing tests it"
+                    " first: `gumloop agents test` runs on the live agent. A changed skill changes for every agent"
+                    " that uses it."
+                ),
+                question="Make these changes live?",
                 yes=yes,
                 json_output=json_output,
             )
-            if yes and not json_output:
-                print_line(tested)
-            review = _make_review(ctx, question=question, yes=yes, json_output=json_output)
-            result = push(call, root, state, plan, live, review=review)
-        _, problem = (None, None) if plan.is_empty else _refresh(lambda: pull(call, root, state.agent_id))
+            result = push(call, root, state, plan, steps)
+        pulled, problem = (None, None) if plan.is_empty else _refresh(lambda: pull(call, root, state.agent_id))
+        result.version = pulled.version if pulled else result.version
     if json_output:
-        print_json({**asdict(result), "tested": tested, "not_pushed": plan.not_pushed, "refresh_problem": problem})
+        print_json({**asdict(result), "not_pushed": plan.not_pushed, "refresh_problem": problem})
     elif plan.is_empty:
         print_line("There is nothing to push.")
     else:
@@ -330,31 +302,9 @@ def push_agent(
         raise typer.Exit(1)
 
 
-def _print_restore_plan(plan: RestorePlan) -> None:
-    _print_list(
-        "Skills that go back too, for every agent that uses them:",
-        [f"{skill.label}, to version {skill.version_id}" for skill in plan.skills],
-    )
-    _print_list("Text NOT brought back:", [f"{label}: {reason}" for label, reason in plan.not_restored.items()])
-
-
-def _describe_restore(plan: RestorePlan, name: str) -> str:
-    warning = f"This makes version {plan.version_id} of {name} live for everyone who uses it."
-    if plan.skills:
-        labels = ", ".join(skill.label for skill in plan.skills)
-        warning += f" It also puts back the earlier text of {labels}, and other agents that use it change too."
-    if plan.not_restored:
-        warning += f" The text of {', '.join(plan.not_restored)} is not brought back."
-    return warning
-
-
 def _print_restore(result: RestoreResult) -> None:
     print_line(f"Version {result.version_id} is live again, as version {result.version}.")
-    _print_list("Skills brought back, for every agent that uses them:", result.skills)
-    _print_list("Text NOT brought back:", [f"{label}: {reason}" for label, reason in result.not_restored.items()])
-    _print_list("These skills may NOT be back:", [f"{k}: {reason}" for k, reason in result.failed.items()])
-    if result.failed:
-        print_line("Fix these, then run the same command again. It goes on with what is left.")
+    _print_list("Skills whose earlier text came back, for every agent that uses them:", result.skills)
     _print_list("Tools that came back without their account. Connect them again:", result.disconnected_tools)
 
 
@@ -367,25 +317,29 @@ def restore_agent(
     yes: Yes = False,
     json_output: JsonOutput = False,
 ) -> None:
-    """Make an earlier version live again, with the skills this folder saw then. Triggers and rules stay as they are."""
+    """Make an earlier version live again, with the text its skills had then. Triggers and rules stay as they are."""
     root = directory.absolute()
-    call = _make_call(ctx)
+    call = ctx.obj.call_with_refresh
     with _open_folder(root, json_output):
         state, live, plan = _load_plan(call, root)
-        if not force:
-            stop_if_unpushed(plan)
-        restore_plan = plan_restore(call, state, live, version_id)
-        if not json_output and not yes:
-            _print_restore_plan(restore_plan)
+        check_restore(plan, force=force)
         question = f"Make version {version_id} live?"
         confirm_or_exit(
-            warning=_describe_restore(restore_plan, live.source.name),
+            warning=(
+                f"This makes version {version_id} of {live.source.name} live for everyone who uses it. Where that"
+                " version recorded the text of its skills, the text comes back too, for every agent that uses them."
+            ),
             question=question,
             yes=yes,
             json_output=json_output,
         )
-        review = _make_review(ctx, question=question, yes=yes, json_output=json_output)
-        result = restore(call, state, restore_plan, review=review)
+        result = restore(
+            state,
+            version_id,
+            review=lambda deploy: call_with_review(
+                ctx.obj, deploy, question=question, yes=yes, json_output=json_output
+            ),
+        )
         pulled, problem = _refresh(lambda: pull(call, root, state.agent_id, force=True))
     if json_output:
         print_json({**asdict(result), "folder": pulled and asdict(pulled), "refresh_problem": problem})
@@ -394,5 +348,5 @@ def restore_agent(
         if pulled:
             _print_pull(root, pulled)
         _print_refresh_problem(problem)
-    if result.failed or problem:
+    if problem:
         raise typer.Exit(1)

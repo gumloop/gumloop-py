@@ -3,6 +3,7 @@ from __future__ import annotations
 import fcntl
 import os
 import re
+import stat
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -46,13 +47,25 @@ def resolve_inside(root: Path, path: str) -> Path:
     return target
 
 
+def _read_umask() -> int:
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
+def set_writable(target: Path, writable: bool) -> None:
+    mode = stat.S_IMODE(target.stat().st_mode)
+    target.chmod(mode | (0o222 & ~_read_umask()) if writable else mode & ~0o222)
+
+
 def write_atomically(target: Path, content: bytes) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
+    mode = stat.S_IMODE(target.stat().st_mode) if target.exists() else 0o666 & ~_read_umask()
     descriptor, temporary = tempfile.mkstemp(dir=target.parent, prefix=".gumloop-")
     try:
         with os.fdopen(descriptor, "wb") as handle:
             handle.write(content)
-        Path(temporary).chmod(0o644)
+        Path(temporary).chmod(mode)
         Path(temporary).replace(target)
     except BaseException:
         Path(temporary).unlink(missing_ok=True)

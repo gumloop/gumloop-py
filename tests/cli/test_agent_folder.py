@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 import respx
@@ -17,6 +18,7 @@ from tests.cli.agent_folder_fake import OTHER_AGENT
 from tests.cli.agent_folder_fake import OWNED
 from tests.cli.agent_folder_fake import SECRET
 from tests.cli.agent_folder_fake import FakeGumloop
+from tests.cli.agent_folder_fake import make_skill
 from tests.sdk.helpers import API_BASE
 
 REMINDER_TEST = {
@@ -53,66 +55,79 @@ def folder(tmp_path: Path, server: FakeGumloop, run: Run) -> Path:
     return root
 
 
-def _text(result: Result) -> str:
-    return " ".join(result.output.split())
-
-
-def test_an_agent_can_be_changed_tested_pushed_and_taken_back_from_a_folder(
+def test_an_agent_can_be_changed_pushed_tested_and_taken_back_from_a_folder(
     folder: Path, server: FakeGumloop, run: Run
 ) -> None:
     prompt, skill = folder / "prompt.md", folder / "skills/triage/SKILL.md"
     before = (server.agent["system_prompt"], server.live_skill(OWNED).content)
-
-    prompt.write_text("Make a trigger.\n")
-    assert run("test", folder, "--yes").exit_code == 1
-
     prompt.write_text("Always use the built-in reminder.\n")
     skill.write_text(skill.read_text().replace("Sort mail", "Sort all mail"))
-    tested = run("test", folder, "--yes")
-    assert tested.exit_code == 0, tested.output
-    assert (server.agent["system_prompt"], server.live_skill(OWNED).content) == before
-    drafts = server.count("POST", "/agents/agent_1/versions$")
+
+    assert run("test", folder, "--yes").exit_code == 1
+    assert not server.sessions
 
     pushed = run("push", folder, "--yes")
-
     assert pushed.exit_code == 0, pushed.output
-    assert OTHER_AGENT in pushed.output
-    assert server.count("POST", "/agents/agent_1/versions$") == drafts
-    assert server.agent["system_prompt"] == "Always use the built-in reminder."
-    assert b"Sort all mail." in server.live_skill(OWNED).content["SKILL.md"]
+    after = (server.agent["system_prompt"], server.live_skill(OWNED).content)
+    assert after == ("Always use the built-in reminder.", {**before[1], "SKILL.md": skill.read_bytes()})
 
-    asked = run("restore", "version_1", folder)
-    assert asked.exit_code == 1
-    assert "skills/triage, and other agents that use it change too" in _text(asked)
-    assert (server.agent["system_prompt"], server.live_skill(OWNED).content) != before
+    tested = run("test", folder, "--yes")
+    assert tested.exit_code == 0, tested.output
+    assert {session["messages"][-1]["content"] for session in server.sessions.values()} == {after[0]}
 
     restored = run("restore", "version_1", folder, "--yes")
-
     assert restored.exit_code == 0, restored.output
+    assert OTHER_AGENT in restored.output
     assert (server.agent["system_prompt"], server.live_skill(OWNED).content) == before
     assert (prompt.read_text(), skill.read_bytes()) == (f"{before[0]}\n", before[1]["SKILL.md"])
 
+    assert run("restore", "version_2", folder, "--yes").exit_code == 0
+    assert (server.agent["system_prompt"], server.live_skill(OWNED).content) == after
 
+
+@pytest.mark.parametrize(
+    ("path", "route", "edit", "read"),
+    [
+        (
+            "prompt.md",
+            "_save_agent",
+            lambda server: server.edit_live(system_prompt="Theirs"),
+            lambda server: server.agent["system_prompt"],
+        ),
+        (
+            "skills/triage/SKILL.md",
+            "_save_skill",
+            lambda server: server.edit_skill(OWNED, make_skill("triage", "Theirs")),
+            lambda server: server.live_skill(OWNED).content["SKILL.md"].decode(),
+        ),
+    ],
+)
 def test_a_push_never_replaces_what_someone_else_saved(
-    folder: Path, server: FakeGumloop, run: Run, monkeypatch: pytest.MonkeyPatch
+    folder: Path,
+    server: FakeGumloop,
+    run: Run,
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    route: str,
+    edit: Callable[[FakeGumloop], None],
+    read: Callable[[FakeGumloop], str],
 ) -> None:
-    (folder / "prompt.md").write_text("Mine\n")
-    save_draft = server._save_draft
+    mine, save = f"{(folder / path).read_text()}Mine\n", getattr(server, route)
+    (folder / path).write_text(mine)
 
-    def save_then_someone_else_saves(body: dict) -> tuple:
-        answer = save_draft(body)
-        server.edit_live(system_prompt="Theirs")
-        return answer
+    def save_after_someone_else_saved(*args: Any) -> tuple:
+        edit(server)
+        return save(*args)
 
-    monkeypatch.setattr(server, "_save_draft", save_then_someone_else_saves)
+    monkeypatch.setattr(server, route, save_after_someone_else_saved)
 
     assert run("push", folder, "--yes").exit_code == 1
     assert run("push", folder, "--yes").exit_code == 1
     assert run("pull", "agent_1", folder).exit_code == 1
 
-    assert server.agent["system_prompt"] == "Theirs"
-    assert (folder / "prompt.md").read_text() == "Mine\n"
-    assert any(version.content["system_prompt"] == "Mine" for version in server.versions)
+    assert "Theirs" in read(server)
+    assert "Mine" not in read(server)
+    assert (folder / path).read_text() == mine
 
 
 def test_no_secret_reaches_the_folder_or_the_output(folder: Path, server: FakeGumloop, run: Run) -> None:
@@ -149,3 +164,16 @@ def test_a_skill_file_cannot_be_written_outside_its_folder(
 
     assert result.exit_code == 1
     assert not [path for path in tmp_path.rglob("*") if path.is_file() and path.read_bytes() == b"escaped"]
+
+
+def test_a_pull_never_overwrites_a_file_it_did_not_write(folder: Path, server: FakeGumloop, run: Run) -> None:
+    mine = folder / "skills/notes/SKILL.md"
+    mine.parent.mkdir()
+    mine.write_text("Mine\n")
+    server.edit_skill("skill_notes", make_skill("notes", "Theirs"))
+    server.edit_live(skill_ids=[*server.agent["skill_ids"], "skill_notes"])
+
+    result = run("pull", "agent_1", folder)
+
+    assert result.exit_code == 1
+    assert mine.read_text() == "Mine\n"

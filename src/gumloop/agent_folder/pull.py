@@ -27,11 +27,11 @@ from gumloop.agent_folder.errors import FolderConflictError
 from gumloop.agent_folder.folder import LocalFiles
 from gumloop.agent_folder.folder import read_local
 from gumloop.agent_folder.live import LiveAgent
-from gumloop.agent_folder.live import find_read_only_reason
 from gumloop.agent_folder.live import load_live
 from gumloop.agent_folder.paths import STATE_DIRECTORY
 from gumloop.agent_folder.paths import choose_directory
 from gumloop.agent_folder.paths import resolve_inside
+from gumloop.agent_folder.paths import set_writable
 from gumloop.agent_folder.paths import write_atomically
 from gumloop.agent_folder.state import FolderState
 from gumloop.agent_folder.state import SkillState
@@ -52,6 +52,7 @@ class PullResult:
     written: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)
+    deleted_live: list[str] = field(default_factory=list)
     read_only: dict[str, str] = field(default_factory=dict)
     hidden: list[str] = field(default_factory=list)
 
@@ -63,6 +64,7 @@ class _Merge:
     files: dict[str, bytes] = field(default_factory=dict)
     removed: list[str] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)
+    deleted_live: list[str] = field(default_factory=list)
     conflicts: dict[str, bytes] = field(default_factory=dict)
 
     def write(self, path: str, content: bytes, *, is_edited: bool) -> None:
@@ -105,12 +107,16 @@ class _Merge:
             merged.append(result)
             has_conflict = has_conflict or conflicted
         for item in local or []:
-            is_new = item.get("id") not in known and item.get("id") not in live
-            was_deleted = item.get("id") in known and item.get("id") not in live
-            if is_new:
+            item_id = item.get("id")
+            if item_id in live:
+                continue
+            if item_id not in known:
                 merged.append(item)
-            elif was_deleted and find_changes(item, known[item["id"]]) and not self.take_live:
-                has_conflict = has_conflict or not self.keep_local
+            elif self.keep_local and find_changes(item, known[item_id]):
+                merged.append(item)
+                self.deleted_live.append(f"{path}: {item.get('name') or item_id}")
+            elif not self.take_live and find_changes(item, known[item_id]):
+                has_conflict = True
         if has_conflict:
             self.conflicts[path] = dump_json(list(live.values()))
         elif merged != local:
@@ -146,18 +152,21 @@ def _merge_all(
             )
 
 
-def _describe_skills(call: Caller, state: FolderState, live: LiveAgent) -> dict[str, SkillState]:
+def _describe_skills(state: FolderState, live: LiveAgent) -> dict[str, SkillState]:
     taken = {skill.directory.casefold() for skill in state.skills.values()}
     skills = {}
     for skill_id, skill in live.skills.items():
         known = state.skills.get(skill_id)
         skills[skill_id] = SkillState(
             directory=known.directory if known else choose_directory(skill.name, skill_id, taken),
-            version_id=skill.version_id,
-            read_only=find_read_only_reason(call, skill_id),
+            version=skill.version,
             files=hash_files(skill.files),
         )
     return skills
+
+
+def _identify_versions(version: int | None, skills: dict[str, SkillState]) -> list[Any]:
+    return [version, {skill_id: skill.version for skill_id, skill in skills.items()}]
 
 
 def _identify_live(live: LiveAgent) -> str:
@@ -198,9 +207,9 @@ def pull(call: Caller, root: Path, agent_id: str, *, merged: bool = False, force
     if merged and state.merging != _identify_live(live):
         raise FolderConflictError("The live agent changed since you merged. Pull again to see what is new.")
 
-    skills = _describe_skills(call, state, live)
+    skills = _describe_skills(state, live)
     merge = _Merge(keep_local=merged, take_live=force)
-    _merge_all(merge, state, read_local(root, state), live, skills)
+    _merge_all(merge, state, read_local(root, state, skills), live, skills)
     if merge.conflicts:
         _stop_on_conflict(root, state, live, merge.conflicts)
     for path in [*merge.files, *merge.removed]:
@@ -212,21 +221,13 @@ def pull(call: Caller, root: Path, agent_id: str, *, merged: bool = False, force
         write_atomically(resolve_inside(root, path), content)
     for path in merge.removed:
         _remove_file(root, path)
-    for skill in skills.values():
+    read_only = {skill_id: skill.read_only for skill_id, skill in live.skills.items() if skill.read_only}
+    for skill_id, skill in skills.items():
         for path in skill.files:
-            resolve_inside(root, f"{SKILLS}/{skill.directory}/{path}").chmod(0o444 if skill.read_only else 0o644)
+            set_writable(resolve_inside(root, f"{SKILLS}/{skill.directory}/{path}"), skill_id not in read_only)
 
-    if state.version != live.source.version or any(
-        skill_id in state.skills and skill.version_id != state.skills[skill_id].version_id
-        for skill_id, skill in skills.items()
-    ):
-        state.draft, state.tested, state.test_sessions = None, None, {}
-    state.skill_drafts = {
-        skill_id: draft
-        for skill_id, draft in state.skill_drafts.items()
-        if skill_id in skills and skill_id in state.skills
-        if skills[skill_id].version_id == state.skills[skill_id].version_id
-    }
+    if _identify_versions(state.version, state.skills) != _identify_versions(live.source.version, skills):
+        state.test_sessions = {}
     state.version = live.source.version
     state.prompt = live.prompt
     state.agent = live.fields
@@ -234,7 +235,6 @@ def pull(call: Caller, root: Path, agent_id: str, *, merged: bool = False, force
     state.triggers = live.triggers
     state.rules = live.rules
     state.merging = None
-    state.record_skills()
     state.save(root)
     shutil.rmtree(resolve_inside(root, LIVE_COPIES), ignore_errors=True)
     return PullResult(
@@ -244,6 +244,7 @@ def pull(call: Caller, root: Path, agent_id: str, *, merged: bool = False, force
         written=sorted(merge.files),
         removed=merge.removed,
         dropped=sorted(merge.dropped),
-        read_only={f"{SKILLS}/{skill.directory}": skill.read_only for skill in skills.values() if skill.read_only},
+        deleted_live=merge.deleted_live,
+        read_only={f"{SKILLS}/{skills[skill_id].directory}": reason for skill_id, reason in read_only.items()},
         hidden=[name for name, items in (("triggers", live.triggers), ("rules", live.rules)) if items is None],
     )

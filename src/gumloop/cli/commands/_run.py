@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Annotated
 from typing import Any
-from typing import Literal
 from typing import TypeVar
 
 import httpx
@@ -28,10 +27,6 @@ Args = Annotated[str | None, typer.Option("--args", help="Use '-' to read reques
 JsonOutput = Annotated[bool, typer.Option("--json", help="Print compact JSON for scripting.")]
 Limit = Annotated[int | None, typer.Option("--limit", min=1, max=100, help="Maximum number of rows to return.")]
 Cursor = Annotated[str | None, typer.Option("--cursor", help="Pagination cursor from a previous call.")]
-VersionState = Annotated[
-    Literal["live", "draft"] | None,
-    typer.Option("--state", help="live lists versions that were live; draft lists drafts. Defaults to live."),
-]
 
 T = TypeVar("T", bound=BaseModel)
 
