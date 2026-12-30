@@ -126,7 +126,7 @@ def _plan_skill(skill_id: str, state: SkillState, local: dict[str, bytes], live:
         directory=state.directory,
         files=files,
         changed=changed,
-        version=state.version,
+        version=current.version if current else None,
         is_live=files == live_files,
         moved=hash_files(live_files) != state.files,
     )

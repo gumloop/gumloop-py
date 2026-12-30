@@ -18,6 +18,7 @@ from tests.cli.agent_folder_fake import OTHER_AGENT
 from tests.cli.agent_folder_fake import OWNED
 from tests.cli.agent_folder_fake import SECRET
 from tests.cli.agent_folder_fake import FakeGumloop
+from tests.cli.agent_folder_fake import Version
 from tests.cli.agent_folder_fake import make_skill
 from tests.sdk.helpers import API_BASE
 
@@ -128,6 +129,18 @@ def test_a_push_never_replaces_what_someone_else_saved(
     assert "Theirs" in read(server)
     assert "Mine" not in read(server)
     assert (folder / path).read_text() == mine
+
+
+def test_a_push_sends_the_skill_version_the_server_reports(folder: Path, server: FakeGumloop, run: Run) -> None:
+    live = server.live_skill(OWNED)
+    server.skill_versions[OWNED].append(Version(f"{OWNED}_v{live.number + 1}", live.number + 1, live.content))
+    skill = folder / "skills/triage/SKILL.md"
+    skill.write_text(f"{skill.read_text()}Mine\n")
+
+    pushed = run("push", folder, "--yes")
+
+    assert pushed.exit_code == 0, pushed.output
+    assert server.live_skill(OWNED).content["SKILL.md"] == skill.read_bytes()
 
 
 def test_no_secret_reaches_the_folder_or_the_output(folder: Path, server: FakeGumloop, run: Run) -> None:
