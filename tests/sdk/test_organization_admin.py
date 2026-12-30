@@ -22,8 +22,8 @@ REPORT_CHANGE = {"cadence": "weekly", "enabled": True, "destinations": []}
 USAGE = {
     "timezone": "UTC",
     "range_days": 30,
-    "period_start": "2026-12-01",
-    "period_end": "2026-12-30",
+    "period_start_at": "2026-12-01",
+    "period_end_at": "2026-12-30",
     "total_runs": 3,
     "previous_total_runs": 1,
 }

@@ -3593,8 +3593,8 @@ class OrganizationSkillCreated(_Model):
 class OrganizationSkillsUsage(_Model):
     timezone: str
     range_days: int
-    period_start: str
-    period_end: str
+    period_start_at: str
+    period_end_at: str
     total_runs: int
     previous_total_runs: int
     change_ratio: float | None = None

@@ -86,7 +86,7 @@ def _show_credit_usage(response: OrganizationAgentCreditUsageListResponse) -> No
 
 
 def _show_skills_usage(response: OrganizationSkillsUsage) -> None:
-    show_fields("total_runs", "previous_total_runs", "change_ratio", "period_start", "period_end", "timezone")(response)
+    show_fields("total_runs", "previous_total_runs", "change_ratio", "period_start_at", "period_end_at", "timezone")(response)
     print_items(response.daily, ["date", "runs"], empty="No runs in this period.")
 
 
