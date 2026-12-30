@@ -6,6 +6,7 @@ from typing import Literal
 import typer
 
 from gumloop import GumloopError
+from gumloop.agent_folder.live import READ_ONLY_REASONS
 from gumloop.cli.commands._confirmation import Yes
 from gumloop.cli.commands._confirmation import confirm_or_exit
 from gumloop.cli.commands._run import AgentId
@@ -59,6 +60,9 @@ def deploy(
             )
         if response.restored_skill_ids:
             print_line(f"  Skills whose earlier text came back: {', '.join(response.restored_skill_ids)}")
+        for skill in response.unrestored_skills:
+            reason = READ_ONLY_REASONS.get(skill.reason, skill.reason)
+            print_line(f"  Skill {skill.name or skill.skill_id} was left as it is, because {reason}.")
 
     run_reviewed_command(
         ctx,

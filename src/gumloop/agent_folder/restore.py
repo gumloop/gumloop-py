@@ -9,6 +9,7 @@ import httpx
 from gumloop import Gumloop
 from gumloop.agent_folder.content import SKILLS
 from gumloop.agent_folder.errors import FolderConflictError
+from gumloop.agent_folder.live import READ_ONLY_REASONS
 from gumloop.agent_folder.plan import Plan
 from gumloop.agent_folder.state import FolderState
 from gumloop.errors import APIStatusError
@@ -26,7 +27,12 @@ class RestoreResult:
     version_id: str
     version: int | None
     skills: list[str] = field(default_factory=list)
+    left: list[str] = field(default_factory=list)
     disconnected_tools: list[str] = field(default_factory=list)
+
+
+def _name_skill(state: FolderState, skill_id: str, name: str | None) -> str:
+    return f"{SKILLS}/{state.skills[skill_id].directory}" if skill_id in state.skills else name or skill_id
 
 
 def check_restore(plan: Plan, *, force: bool) -> None:
@@ -59,9 +65,10 @@ def restore(state: FolderState, version_id: str, *, review: Review) -> RestoreRe
     return RestoreResult(
         version_id=version_id,
         version=response.agent.version,
-        skills=[
-            f"{SKILLS}/{state.skills[skill_id].directory}" if skill_id in state.skills else skill_id
-            for skill_id in response.restored_skill_ids
+        skills=[_name_skill(state, skill_id, None) for skill_id in response.restored_skill_ids],
+        left=[
+            f"{_name_skill(state, skill.skill_id, skill.name)}: {READ_ONLY_REASONS.get(skill.reason, skill.reason)}"
+            for skill in response.unrestored_skills
         ],
         disconnected_tools=response.disconnected_tools,
     )

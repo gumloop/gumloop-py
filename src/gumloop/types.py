@@ -1307,9 +1307,16 @@ class AgentMoveResponse(AgentResponse):
     unshared_skill_ids: list[str] = Field(default_factory=list)
 
 
+class AgentVersionUnrestoredSkill(_Model):
+    skill_id: str
+    name: str | None = None
+    reason: str
+
+
 class AgentVersionDeployResponse(AgentResponse):
     disconnected_tools: list[str] = Field(default_factory=list)
     restored_skill_ids: list[str] = Field(default_factory=list)
+    unrestored_skills: list[AgentVersionUnrestoredSkill] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

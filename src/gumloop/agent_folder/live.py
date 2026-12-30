@@ -24,6 +24,8 @@ MAX_SKILL_BYTES = 200 * 1024 * 1024
 READ_ONLY_REASONS = {
     "no_edit_access": "you may use it but not edit it",
     "synced_from_github": "it is synced from GitHub",
+    "deleted": "it was deleted",
+    "archived": "it is archived",
 }
 
 

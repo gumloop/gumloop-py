@@ -305,6 +305,7 @@ def push_agent(
 def _print_restore(result: RestoreResult) -> None:
     print_line(f"Version {result.version_id} is live again, as version {result.version}.")
     _print_list("Skills whose earlier text came back, for every agent that uses them:", result.skills)
+    _print_list("Skills left as they are:", result.left)
     _print_list("Tools that came back without their account. Connect them again:", result.disconnected_tools)
 
 

@@ -16,6 +16,7 @@ from tests.sdk.helpers import OAUTH_BASE
 
 AGENT_URL = f"{API_BASE}/agents/agent_1"
 DEPLOY = ["agents", "deploy", "agent_1", "version_9"]
+WARNING_CODES = ["agent_version_changes_shared_skill", "agent_version_leaves_skill_unrestored"]
 SHARED_SKILL_WARNING = {
     "error": {
         "code": "confirmation_required",
@@ -26,13 +27,29 @@ SHARED_SKILL_WARNING = {
                 "issues": [
                     {
                         "code": "agent_version_changes_shared_skill",
+                        "item_id": "skill_crm",
                         "details": {"skill_name": "CRM", "agent_names": ["Nova"], "hidden_agent_count": 2},
-                    }
+                    },
+                    {
+                        "code": "agent_version_restores_skill",
+                        "item_id": "skill_notes",
+                        "details": {"skill_name": "Notes", "agent_names": [], "hidden_agent_count": 0},
+                    },
+                    {
+                        "code": "agent_version_leaves_skill_unrestored",
+                        "item_id": "skill_policy",
+                        "details": {"skill_id": "skill_policy", "name": "Policy", "reason": "synced_from_github"},
+                    },
                 ],
-                "required_acknowledgements": ["agent_version_changes_shared_skill"],
+                "required_acknowledgements": WARNING_CODES,
             }
         },
     }
+}
+DEPLOYED = {
+    "agent": {"id": "agent_1", "name": "Bot", "version": 9},
+    "restored_skill_ids": ["skill_crm", "skill_notes"],
+    "unrestored_skills": [{"skill_id": "skill_policy", "name": "Policy", "reason": "synced_from_github"}],
 }
 
 
@@ -47,7 +64,7 @@ def deploy_route(respx_mock: respx.MockRouter) -> respx.Route:
     def answer(request: httpx.Request) -> httpx.Response:
         if "Gumloop-Confirmed-Warnings" not in request.headers:
             return httpx.Response(409, json=SHARED_SKILL_WARNING)
-        return httpx.Response(200, json={"agent": {"id": "agent_1", "name": "Bot", "version": 9}})
+        return httpx.Response(200, json=DEPLOYED)
 
     return respx_mock.post(f"{AGENT_URL}/versions/version_9/deploy").mock(side_effect=answer)
 
@@ -59,10 +76,22 @@ def test_server_warning_is_shown_then_confirmed_with_its_code(cli_runner: CliRun
     assert json.loads(result.stdout)["agent"]["version"] == 9
     assert "Skill CRM is also used by these agents" in _text(result.stderr)
     assert "Nova, 2 more you cannot see" in _text(result.stderr)
+    assert "Skill Notes goes back to the text it had then." in _text(result.stderr)
+    assert "Skill Policy stays as it is now, because it is synced from GitHub." in _text(result.stderr)
     assert [call.request.headers.get("Gumloop-Confirmed-Warnings") for call in deploy_route.calls] == [
         None,
-        "agent_version_changes_shared_skill",
+        ",".join(WARNING_CODES),
     ]
+
+
+def test_going_back_says_which_skills_came_back_and_which_were_left(
+    cli_runner: CliRunner, deploy_route: respx.Route
+) -> None:
+    result = cli_runner.invoke(app, [*DEPLOY, "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert "Skills whose earlier text came back: skill_crm, skill_notes" in _text(result.output)
+    assert "Skill Policy was left as it is, because it is synced from GitHub." in _text(result.output)
 
 
 def test_answering_no_to_a_server_warning_changes_nothing(
