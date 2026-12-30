@@ -33,7 +33,7 @@ READ_ONLY_REASONS = {
 class LiveSkill:
     skill_id: str
     name: str
-    version: int | None
+    version: int
     read_only: str | None
     files: dict[str, bytes]
 
@@ -86,7 +86,7 @@ def load_skill(call: Caller, skill_id: str) -> LiveSkill:
     return LiveSkill(
         skill_id=skill_id,
         name=download.filename.removesuffix(".skill"),
-        version=skill.major_version,
+        version=skill.major_version or 0,
         read_only=_describe_read_only(skill),
         files=read_archive(response.content, skill_id=skill_id),
     )

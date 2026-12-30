@@ -49,7 +49,7 @@ class SkillChange:
     directory: str
     files: dict[str, bytes]
     changed: list[str]
-    version: int | None
+    version: int
     is_live: bool
     moved: bool
 
@@ -126,7 +126,7 @@ def _plan_skill(skill_id: str, state: SkillState, local: dict[str, bytes], live:
         directory=state.directory,
         files=files,
         changed=changed,
-        version=current.version if current else None,
+        version=current.version if current else 0,
         is_live=files == live_files,
         moved=hash_files(live_files) != state.files,
     )

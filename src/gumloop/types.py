@@ -1137,6 +1137,10 @@ class AgentUpdateRequest(_Model):
     is_active: bool | None = None
     team_id: str | None = None
     folder_id: str | None = None
+    attach_skill_ids: list[str] | None = None
+    detach_skill_ids: list[str] | None = None
+    attach_knowledge_sources: list[AgentKnowledgeSourceAttachment] | None = None
+    detach_knowledge_source_ids: list[str] | None = None
     version: int | None = None
 
 

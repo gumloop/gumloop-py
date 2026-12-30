@@ -18,7 +18,16 @@ FILES_BASE = "https://files.test"
 OWNED, SYNCED = "skill_owned", "skill_synced"
 OTHER_AGENT = "Support bot"
 SHARED_SKILL_WARNING = "agent_version_changes_shared_skill"
-VERSIONED_FIELDS = ("name", "description", "model_name", "system_prompt", "metadata", "tools", "skill_ids")
+VERSIONED_FIELDS = (
+    "name",
+    "description",
+    "model_name",
+    "system_prompt",
+    "metadata",
+    "tools",
+    "skill_ids",
+    "knowledge_sources",
+)
 OK = 200
 
 
@@ -199,7 +208,9 @@ class FakeGumloop:
             return _error(409, "agent_version_conflict")
         fields = {name: item for name, item in body.items() if name in VERSIONED_FIELDS}
         settings = {**self.agent["metadata"], **(body.get("metadata") or {})}
-        self.edit_live(**{**fields, "metadata": settings})
+        sources = [*self.agent["knowledge_sources"], *body.get("attach_knowledge_sources", [])]
+        attached = {source["connector_id"]: source for source in sources}
+        self.edit_live(**{**fields, "metadata": settings, "knowledge_sources": list(attached.values())})
         return OK, {"agent": self._describe_agent()}
 
     def _save_skill(self, body: bytes, skill_id: str) -> tuple[int, Any]:

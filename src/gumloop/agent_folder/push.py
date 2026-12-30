@@ -107,6 +107,9 @@ def _build_request(plan: Plan, live: LiveAgent) -> dict[str, Any]:
         request["description"] = ""
     if "tools" in request:
         request["tools"] = _restore_default_accounts(request["tools"] or [], live)
+    attached = live.fields.get("knowledge_sources") or []
+    if sources := [source for source in plan.sources if source not in attached]:
+        request["attach_knowledge_sources"] = sources
     return AgentUpdateRequest.build(request, version=plan.version) if request else {}
 
 
@@ -145,8 +148,8 @@ def _plan_skill_step(call: Caller, root: Path, state: FolderState, change: Skill
 
 
 def _plan_agent_step(call: Caller, root: Path, state: FolderState, plan: Plan, live: LiveAgent) -> Step:
-    labels = plan.list_agent_changes()
-    if (plan.prompt is None or plan.prompt == live.prompt) and not find_changes(plan.fields, live.fields):
+    labels = [*plan.list_agent_changes(), *plan.list_source_changes()]
+    if plan.agent_is_live:
         return Step(labels, None)
     request = _build_request(plan, live)
 
@@ -155,24 +158,9 @@ def _plan_agent_step(call: Caller, root: Path, state: FolderState, plan: Plan, l
         state.version = response.agent.version
         state.prompt = state.prompt if plan.prompt is None else plan.prompt
         state.agent = apply_changes(state.agent, plan.fields)
-        state.save(root)
-
-    return Step(labels, send)
-
-
-def _plan_source_step(call: Caller, root: Path, state: FolderState, source: dict[str, Any], live: LiveAgent) -> Step:
-    labels = [f"{AGENT}: knowledge source {source['connector_id']}"]
-    if source in (live.fields.get("knowledge_sources") or []):
-        return Step(labels, None)
-
-    def send() -> None:
-        call(
-            lambda client: client.agents.attach_knowledge_source(
-                state.agent_id, source["connector_id"], config=source.get("config")
-            )
-        )
-        attached = state.agent.get("knowledge_sources") or []
-        state.agent = {**state.agent, "knowledge_sources": merge_knowledge_sources([source], attached)}
+        if plan.sources:
+            attached = state.agent.get("knowledge_sources") or []
+            state.agent = {**state.agent, "knowledge_sources": merge_knowledge_sources(plan.sources, attached)}
         state.save(root)
 
     return Step(labels, send)
@@ -223,8 +211,7 @@ def plan_steps(call: Caller, root: Path, state: FolderState, plan: Plan, live: L
     stop_if_moved(plan)
     return [
         *(_plan_skill_step(call, root, state, change) for change in plan.skills),
-        *([_plan_agent_step(call, root, state, plan, live)] if plan.prompt is not None or plan.fields else []),
-        *(_plan_source_step(call, root, state, source, live) for source in plan.sources),
+        *([_plan_agent_step(call, root, state, plan, live)] if plan.prompt is not None or plan.agent else []),
     ]
 
 

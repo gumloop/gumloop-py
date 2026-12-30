@@ -183,3 +183,19 @@ def test_async_skills_methods() -> None:
             assert deleted.deleted is True
 
     asyncio.run(run())
+
+
+@respx.mock
+def test_skills_update_sends_version_zero_and_leaves_no_version_out(client: Gumloop) -> None:
+    route = respx.patch(f"{API_BASE}/skills/skill_abc").mock(
+        return_value=httpx.Response(
+            200, json={"skill": {"id": "skill_abc", "name": "s", "description": "", "team_id": "team_abc"}}
+        )
+    )
+
+    client.skills.update("skill_abc", {"SKILL.md": b"text"}, version=0)
+    client.skills.update("skill_abc", {"SKILL.md": b"text"})
+
+    first, second = (call.request.content for call in route.calls)
+    assert b'name="version"\r\n\r\n0\r\n' in first
+    assert b'name="version"' not in second

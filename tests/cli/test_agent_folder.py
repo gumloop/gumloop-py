@@ -143,6 +143,22 @@ def test_a_push_sends_the_skill_version_the_server_reports(folder: Path, server:
     assert server.live_skill(OWNED).content["SKILL.md"] == skill.read_bytes()
 
 
+def test_a_push_saves_the_agent_and_a_new_source_in_one_guarded_write(
+    folder: Path, server: FakeGumloop, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = {"connector_id": "drive_1", "config": None}
+    path, saved, save = folder / "agent.json", [], server._save_agent
+    path.write_text(json.dumps({**json.loads(path.read_text()), "name": "Ekko 2", "knowledge_sources": [source]}))
+    monkeypatch.setattr(server, "_save_agent", lambda body: saved.append(body) or save(body))
+
+    pushed = run("push", folder, "--yes")
+
+    assert pushed.exit_code == 0, pushed.output
+    assert saved == [{"name": "Ekko 2", "attach_knowledge_sources": [source], "version": 1}]
+    assert (server.agent["name"], server.agent["knowledge_sources"]) == ("Ekko 2", [source])
+    assert server.count("PUT", "/knowledge-sources/") == 0
+
+
 def test_no_secret_reaches_the_folder_or_the_output(folder: Path, server: FakeGumloop, run: Run) -> None:
     path = folder / "agent.json"
     fields = json.loads(path.read_text())
