@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import httpx
@@ -153,3 +154,45 @@ def test_skills_download_with_directory_output_uses_server_filename(cli_runner: 
 
     assert result.exit_code == 0, result.output
     assert (tmp_path / "actual-name.zip").read_bytes() == body
+
+
+@respx.mock
+def test_skill_source_dry_run_sends_the_team_and_access_and_shows_what_it_found(cli_runner: CliRunner) -> None:
+    preview = {
+        "can_connect": False,
+        "skill_count": 1,
+        "skills": [{"path": "triage", "name": "triage"}],
+        "blockers": [{"code": "duplicate_skill_name", "path": "triage", "name": "triage", "source_id": None}],
+        "warnings": [],
+    }
+    answer = {
+        "dry_run": True,
+        "source_id": None,
+        "repository_id": "repo_1",
+        "repository": "acme/skills",
+        "branch": "main",
+        "root_path": "",
+        "commit_sha": "a" * 40,
+        "preview": preview,
+    }
+    route = respx.post(f"{API_BASE}/skill-sources").respond(200, json=answer)
+    save_credentials(Credentials(api_key="key"))
+
+    result = cli_runner.invoke(
+        app,
+        ["--team-id", "team_1", "skills", "sources", "create", "--repository-id", "repo_1", "--branch", "main"]
+        + ["--access", "restricted", "--team", "team_2:use_only", "--team", "team_3", "--dry-run"],
+    )
+
+    assert result.exit_code == 0, result.output
+    request = route.calls[0].request
+    assert request.url.params["team_id"] == "team_1"
+    assert json.loads(request.content) == {
+        "repository_id": "repo_1",
+        "branch": "main",
+        "access": {"access": "restricted", "teams": [{"team_id": "team_2", "role": "use_only"}, {"team_id": "team_3"}]},
+        "dry_run": True,
+    }
+    assert "The source cannot be connected." in result.output
+    assert "blocker: duplicate_skill_name (triage, triage)" in result.output
+    assert "a" * 40 in result.output

@@ -65,7 +65,8 @@ If it fails with an authentication error:
 | `gumloop mcp list\|get\|tools\|call` | Explore connected MCP servers and execute their tools |
 | `gumloop brain search` | Hybrid search across the org's indexed knowledge (Pro+) |
 | `gumloop skills list\|create\|update\|delete\|download\|versions\|deploy\|archive` | Manage agent skill files and their versions |
-| `gumloop skills get\|file\|used-by\|move\|promote\|general-access\|teams\|sources` | Read a skill, move it, or change which teams and organization can use it |
+| `gumloop skills get\|file\|used-by\|move\|promote\|general-access\|teams` | Read a skill, move it, or change which teams and organization can use it |
+| `gumloop skills sources` / `skills repository-edit\|repository-file` | Connect, import, share and disconnect the GitHub sources skills are synced from |
 | `gumloop folders list`, `gumloop organizations agents` | Find folders, and every agent in an organization |
 | `gumloop artifacts list\|download` | Fetch files produced by agents |
 | `gumloop sync` | Install the org's managed skills onto this machine |

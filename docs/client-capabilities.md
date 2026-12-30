@@ -25,7 +25,8 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | What an agent has learned | `client.agents.query_wiki`, `delete_wiki_fact` | `gumloop agents wiki` |
 | Gumball Pulse | `client.agents.pulse` | `gumloop agents pulse` |
 | Skill versions and archive | `client.skills` version and archive methods | `gumloop skills versions`, `version`, `deploy`, `archive`, `unarchive` |
-| Skill details, files, use, moves, promotion and organization access | `client.skills` detail and organization methods | `gumloop skills get`, `file`, `used-by`, `move`, `promote`, `general-access`, `teams`, `sources` |
+| Skill details, files, use, moves, promotion and organization access | `client.skills` detail and organization methods | `gumloop skills get`, `file`, `used-by`, `move`, `promote`, `general-access`, `teams` |
+| Skills synced from GitHub: sources, repositories, imports, sharing, and a synced skill's files in the repository | `client.skills.sources`, `client.skills.get_repository_edit`, `get_repository_edit_file` | `gumloop skills sources`, `gumloop skills repository-edit`, `repository-file` |
 | Session archive and paged messages | `client.sessions` archive methods, `client.sessions.list_messages` | `gumloop sessions archive`, `unarchive`, `messages` |
 | Session subagents, artifacts, evaluation, tags and delete | `client.sessions.list_subagents`, `list_artifacts`, `get_evaluation`, `update_evaluation_tags`, `delete` | `gumloop sessions subagents`, `artifacts`, `evaluation`, `tag`, `delete` |
 | Agent conversations and resumable event streams | `client.sessions` | `gumloop sessions` |

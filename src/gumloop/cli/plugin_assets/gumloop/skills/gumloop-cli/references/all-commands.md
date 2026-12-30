@@ -410,8 +410,44 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Share an organization skill with a team, or change the team's role.
 - `gumloop skills remove-team <skill_id> <team_id> [--yes] [--json]`
   Stop sharing an organization skill with a team.
-- `gumloop skills sources [--json]`
+- `gumloop skills repository-edit <skill_id> [--json]`
+  Show where a synced skill lives in GitHub, its files there and whether Gumloop can save to it.
+- `gumloop skills repository-file <skill_id> <filename> --commit-sha commit_sha [-o output]`
+  Read one file of a synced skill as it is in GitHub at a commit.
+- `gumloop skills sources list [--json]`
   List the GitHub sources skills are synced from. Use the global --team-id for a team's.
+- `gumloop skills sources get <source_id> [--write-access] [--json]`
+  Show a skill source, who it is shared with and its latest import.
+- `gumloop skills sources create --repository-id repository_id --branch branch --access access [--root-path root_path] [--role role] [--team team]... [--commit-sha commit_sha] [--dry-run] [--yes] [--json]`
+  Connect a folder of a GitHub repository as a skill source. Run it with --dry-run first.
+- `gumloop skills sources delete <source_id> --skills skills [--yes] [--json]`
+  Disconnect a skill source, keeping or removing the skills it synced.
+- `gumloop skills sources skills <source_id> [--search search] [--limit limit] [--cursor cursor] [--json]`
+  List the skills a source syncs.
+- `gumloop skills sources usage <source_id> [--json]`
+  Show how often a source's skills ran.
+- `gumloop skills sources repositories [--search search] [--owner owner] [--limit limit] [--cursor cursor] [--json]`
+  List GitHub repositories that are connected or can be. Use the global --team-id for a team's.
+- `gumloop skills sources connect-repository <provider_repository_id> <repository> [--json]`
+  Connect a GitHub repository so a skill source can use it.
+- `gumloop skills sources branches <repository_id> [--search search] [--limit limit] [--cursor cursor] [--json]`
+  List the branches of a connected repository.
+- `gumloop skills sources imports <source_id> [--limit limit] [--cursor cursor] [--json]`
+  List a source's imports, newest first.
+- `gumloop skills sources import <source_id> <import_id> [--json]`
+  Show one import and its status.
+- `gumloop skills sources start-import <source_id> [--yes] [--json]`
+  Import a source's skills from GitHub now.
+- `gumloop skills sources set-general-access <source_id> <access> [--role role] [--yes] [--json]`
+  Open a source's skills to everyone in the organization, or restrict them.
+- `gumloop skills sources teams <source_id> [--json]`
+  List the teams a source is shared with.
+- `gumloop skills sources set-team <source_id> <team_id> <role> [--yes] [--json]`
+  Share a source with a team, or change the team's role.
+- `gumloop skills sources remove-team <source_id> <team_id> [--yes] [--json]`
+  Stop sharing a source with a team.
+- `gumloop skills sources share-targets <source_id> [--json]`
+  List the teams a source can be shared with.
 
 ## artifacts
 

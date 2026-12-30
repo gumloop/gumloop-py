@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 from typing import Literal
@@ -8,6 +9,7 @@ from typing import Literal
 import httpx
 import typer
 
+from gumloop import Gumloop
 from gumloop import GumloopError
 from gumloop.cli.commands._confirmation import Yes
 from gumloop.cli.commands._run import JsonOutput
@@ -22,6 +24,7 @@ from gumloop.cli.errors import exit_with_error
 from gumloop.types import SkillDetailResponse
 from gumloop.types import SkillMoveResponse
 from gumloop.types import SkillPromoteResponse
+from gumloop.types import SkillRepositoryEditResponse
 from gumloop.types import SkillUsedByResponse
 
 skill_details_app = typer.Typer()
@@ -33,6 +36,21 @@ DryRun = Annotated[bool, typer.Option("--dry-run", help="Say what would change w
 
 show_general_access = show_fields("access", "role", "home_team_id", "organization_id")
 show_teams = show_items("id", "name", "role", empty="Not shared with a team.", items=lambda response: response.teams)
+
+
+def _write_file(ctx: typer.Context, read: Callable[[Gumloop], bytes], output: Path | None) -> None:
+    cli: CliContext = ctx.obj
+    try:
+        content = cli.call_with_refresh(read)
+        if output is not None:
+            output.expanduser().write_bytes(content)
+    except (GumloopError, httpx.HTTPError, OSError) as error:
+        exit_with_error(error)
+    if output is None:
+        sys.stdout.buffer.write(content)
+        sys.stdout.buffer.flush()
+    else:
+        print_line(f"Saved {output}")
 
 
 def _show_skill(response: SkillDetailResponse) -> None:
@@ -64,20 +82,7 @@ def get_skill_file(
     output: Annotated[Path | None, typer.Option("-o", "--output", help="File to write. Omit for stdout.")] = None,
 ) -> None:
     """Read one file of a skill."""
-    cli: CliContext = ctx.obj
-    try:
-        content = cli.call_with_refresh(
-            lambda client: client.skills.get_file(skill_id, filename, version_id=version_id)
-        )
-        if output is not None:
-            output.expanduser().write_bytes(content)
-    except (GumloopError, httpx.HTTPError, OSError) as error:
-        exit_with_error(error)
-    if output is None:
-        sys.stdout.buffer.write(content)
-        sys.stdout.buffer.flush()
-    else:
-        print_line(f"Saved {output}")
+    _write_file(ctx, lambda client: client.skills.get_file(skill_id, filename, version_id=version_id), output)
 
 
 def _show_used_by(response: SkillUsedByResponse) -> None:
@@ -255,21 +260,32 @@ def remove_team(
     )
 
 
-@skill_details_app.command("sources")
-def list_sources(ctx: typer.Context, json_output: JsonOutput = False) -> None:
-    """List the GitHub sources skills are synced from. Use the global --team-id for a team's."""
-    cli: CliContext = ctx.obj
-    run_command(
-        ctx,
-        lambda client: client.skills.list_sources(team_id=cli.effective_team_id),
-        json_output,
-        show_items(
-            "id",
-            "repository",
-            "branch",
-            "root_path",
-            "skill_count",
-            empty="No skill sources found.",
-            items=lambda response: response.skill_sources,
-        ),
+def _show_repository_edit(response: SkillRepositoryEditResponse) -> None:
+    show_fields("skill_id", "source_id", "branch", "root_path", "path", "commit_sha", "content_hash", "version_id")(
+        response
+    )
+    save = response.direct_save
+    print_line(f"direct save: {save.status}{f' ({save.reason})' if save.reason else ''}")
+    print_items(response.files, ["path", "blob_sha", "editable", "shared_target"], empty="No files found.")
+
+
+@skill_details_app.command("repository-edit")
+def repository_edit(ctx: typer.Context, skill_id: SkillId, json_output: JsonOutput = False) -> None:
+    """Show where a synced skill lives in GitHub, its files there and whether Gumloop can save to it."""
+    run_command(ctx, lambda client: client.skills.get_repository_edit(skill_id), json_output, _show_repository_edit)
+
+
+@skill_details_app.command(
+    "repository-file", epilog="Example:\n  gumloop skills repository-file skill_abc SKILL.md --commit-sha SHA"
+)
+def repository_file(
+    ctx: typer.Context,
+    skill_id: SkillId,
+    filename: Annotated[str, typer.Argument(help="Path of the file inside the skill.")],
+    commit_sha: Annotated[str, typer.Option("--commit-sha", help="Commit to read, from repository-edit.")],
+    output: Annotated[Path | None, typer.Option("-o", "--output", help="File to write. Omit for stdout.")] = None,
+) -> None:
+    """Read one file of a synced skill as it is in GitHub at a commit."""
+    _write_file(
+        ctx, lambda client: client.skills.get_repository_edit_file(skill_id, filename, commit_sha=commit_sha), output
     )

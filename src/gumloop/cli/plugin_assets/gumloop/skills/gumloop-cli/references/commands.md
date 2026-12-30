@@ -192,6 +192,31 @@ gumloop skills set-access <skill_id>
     [--organization role|none] [--link none|anyone|password] [--link-role role] [--json]
 ```
 
+### Skills synced from GitHub
+
+```bash
+gumloop skills sources list [--json]
+gumloop skills sources repositories [--search q] [--owner o] [--limit n] [--cursor c] [--json]
+gumloop skills sources connect-repository <provider_repository_id> <owner/name> [--json]
+gumloop skills sources branches <repository_id> [--search q] [--limit n] [--cursor c] [--json]
+gumloop skills sources create --repository-id id --branch b --access restricted|organization
+    [--root-path p] [--role viewer|use_only] [--team team_id[:role]]... (--dry-run | --commit-sha sha) [--yes] [--json]
+gumloop skills sources get <source_id> [--write-access] [--json]
+gumloop skills sources skills <source_id> [--search q] [--limit n] [--cursor c] [--json]
+gumloop skills sources usage|teams|share-targets <source_id> [--json]
+gumloop skills sources imports <source_id> [--limit n] [--cursor c] [--json]
+gumloop skills sources import <source_id> <import_id> [--json]
+gumloop skills sources start-import <source_id> [--yes] [--json]
+gumloop skills sources set-general-access <source_id> restricted|organization [--role viewer|use_only] [--yes] [--json]
+gumloop skills sources set-team <source_id> <team_id> viewer|use_only [--yes] [--json]
+gumloop skills sources remove-team <source_id> <team_id> [--yes] [--json]
+gumloop skills sources delete <source_id> --skills keep|remove [--yes] [--json]
+gumloop skills repository-edit <skill_id> [--json]
+gumloop skills repository-file <skill_id> <filename> --commit-sha sha [-o path]
+```
+
+A source is a folder of a GitHub repository whose skills Gumloop keeps in sync. Without the global `--team-id`, `list`, `repositories`, `connect-repository`, `branches` and `create` act on your organization; with it, on that team. To connect one: find the repository with `repositories` (connect it first when its `id` is empty), run `create --dry-run`, then run `create` again with the `--commit-sha` the dry run printed. `start-import` answers at once; read its status with `import`.
+
 ## Artifacts
 
 ```bash

@@ -14,6 +14,8 @@ from gumloop.resources._wire import confirmation_headers
 from gumloop.resources._wire import id_list
 from gumloop.resources._wire import path_id
 from gumloop.resources._wire import without_none
+from gumloop.resources.skill_sources import AsyncSkillSources
+from gumloop.resources.skill_sources import SkillSources
 from gumloop.types import ArchiveResponse
 from gumloop.types import BulkArchiveResponse
 from gumloop.types import ItemAccessChangeResponse
@@ -25,8 +27,8 @@ from gumloop.types import SkillGeneralAccessResponse
 from gumloop.types import SkillListResponse
 from gumloop.types import SkillMoveResponse
 from gumloop.types import SkillPromoteResponse
+from gumloop.types import SkillRepositoryEditResponse
 from gumloop.types import SkillResponse
-from gumloop.types import SkillSourcesResponse
 from gumloop.types import SkillTeamsResponse
 from gumloop.types import SkillUsedByResponse
 from gumloop.types import SkillVersionListResponse
@@ -44,6 +46,7 @@ def _skill_delete_response(data: Any) -> SkillDeleteResponse:
 class Skills:
     def __init__(self, client: HttpClient) -> None:
         self._client = client
+        self.sources = SkillSources(client)
 
     def list(
         self,
@@ -268,13 +271,21 @@ class Skills:
             self._client.delete(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}")
         )
 
-    def list_sources(self, *, team_id: str | None = None) -> SkillSourcesResponse:
-        return SkillSourcesResponse.model_validate(self._client.get("skill-sources", params={"team_id": team_id}))
+    def get_repository_edit(self, skill_id: str) -> SkillRepositoryEditResponse:
+        return SkillRepositoryEditResponse.model_validate(
+            self._client.get(f"skills/{path_id(skill_id)}/repository-edit")
+        )
+
+    def get_repository_edit_file(self, skill_id: str, filename: str, *, commit_sha: str) -> bytes:
+        return self._client.get_bytes(
+            f"skills/{path_id(skill_id)}/repository-edit/files/{quote(filename)}", params={"commit_sha": commit_sha}
+        )
 
 
 class AsyncSkills:
     def __init__(self, client: AsyncHttpClient) -> None:
         self._client = client
+        self.sources = AsyncSkillSources(client)
 
     async def list(
         self,
@@ -499,5 +510,12 @@ class AsyncSkills:
             await self._client.delete(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}")
         )
 
-    async def list_sources(self, *, team_id: str | None = None) -> SkillSourcesResponse:
-        return SkillSourcesResponse.model_validate(await self._client.get("skill-sources", params={"team_id": team_id}))
+    async def get_repository_edit(self, skill_id: str) -> SkillRepositoryEditResponse:
+        return SkillRepositoryEditResponse.model_validate(
+            await self._client.get(f"skills/{path_id(skill_id)}/repository-edit")
+        )
+
+    async def get_repository_edit_file(self, skill_id: str, filename: str, *, commit_sha: str) -> bytes:
+        return await self._client.get_bytes(
+            f"skills/{path_id(skill_id)}/repository-edit/files/{quote(filename)}", params={"commit_sha": commit_sha}
+        )

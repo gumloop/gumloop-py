@@ -1952,6 +1952,234 @@ class SkillSourcesResponse(_Model):
     skill_sources: list[SkillSource] = Field(default_factory=list)
 
 
+class SkillSourceTeam(_Model):
+    id: str
+    name: str
+    role: str
+
+
+class SkillSourceTeamName(_Model):
+    id: str
+    name: str
+
+
+class SkillSourceLatestImport(_Model):
+    id: str
+    commit_sha: str | None = None
+    status: str
+    error_code: str | None = None
+    created_at: str | None = None
+
+
+class SkillSourceWriteAccess(_Model):
+    status: str
+    reason: str | None = None
+
+
+class SkillSourceDetail(SkillSource):
+    organization_id: str
+    team_id: str | None = None
+    access: str
+    role: str | None = None
+    teams: list[SkillSourceTeam] = Field(default_factory=list)
+    latest_import: SkillSourceLatestImport | None = None
+    health: str
+    created_by: CreatorPayload | None = None
+    write_access: SkillSourceWriteAccess | None = None
+
+
+class SkillSourceResponse(_Model):
+    skill_source: SkillSourceDetail
+
+
+class SkillSourceTeamGrant(_Model):
+    team_id: str
+    role: str | None = None
+
+
+class SkillSourceAccess(_Model):
+    access: str
+    role: str | None = None
+    teams: list[SkillSourceTeamGrant] | None = None
+
+
+class SkillSourceCreateRequest(_Model):
+    repository_id: str
+    branch: str
+    root_path: str | None = None
+    access: SkillSourceAccess
+    dry_run: bool | None = None
+    commit_sha: str | None = None
+
+
+class SkillSourceIssue(_Model):
+    code: str
+    path: str | None = None
+    name: str | None = None
+    source_id: str | None = None
+
+
+class SkillSourcePreviewSkill(_Model):
+    path: str
+    name: str
+
+
+class SkillSourcePreview(_Model):
+    can_connect: bool
+    skill_count: int = 0
+    skills: list[SkillSourcePreviewSkill] = Field(default_factory=list)
+    blockers: list[SkillSourceIssue] = Field(default_factory=list)
+    warnings: list[SkillSourceIssue] = Field(default_factory=list)
+
+
+class SkillSourceInitialImport(_Model):
+    id: str
+    status: str
+    error_code: str | None = None
+    started: bool = False
+
+
+class SkillSourceCreateResponse(_Model):
+    dry_run: bool
+    source_id: str | None = None
+    repository_id: str
+    repository: str
+    branch: str
+    root_path: str
+    commit_sha: str
+    preview: SkillSourcePreview | None = None
+    initial_import: SkillSourceInitialImport | None = None
+
+
+class SkillSourceDeleteResponse(_Model):
+    source_id: str
+    skills: str
+    affected_skill_count: int = 0
+
+
+class SkillSourceSkill(_Model):
+    id: str
+    name: str
+    description: str | None = None
+    path: str
+    version_id: str
+    version_created_at: str | None = None
+    access: str
+    role: str | None = None
+    teams: list[SkillSourceTeamName] = Field(default_factory=list)
+
+
+class SkillSourceSkillListResponse(_CursorPage):
+    data: list[SkillSourceSkill] = Field(default_factory=list)
+
+
+class SkillSourceUsageDay(_Model):
+    date: str
+    runs: int
+
+
+class SkillSourceUsageResponse(_Model):
+    source_id: str
+    timezone: str
+    range_days: int
+    period_start_at: str
+    period_end_at: str
+    total_runs: int
+    previous_total_runs: int
+    change_ratio: float | None = None
+    daily: list[SkillSourceUsageDay] = Field(default_factory=list)
+
+
+class SkillSourceRepository(_Model):
+    id: str | None = None
+    provider_repository_id: int
+    repository: str
+    name: str
+    owner: str
+    state: str
+    default_branch: str
+
+
+class SkillSourceRepositoryListResponse(_CursorPage):
+    data: list[SkillSourceRepository] = Field(default_factory=list)
+    github_discovery: str | None = None
+
+
+class SkillSourceRepositoryResponse(_Model):
+    repository: SkillSourceRepository
+
+
+class SkillSourceBranch(_Model):
+    name: str
+    protected: bool = False
+
+
+class SkillSourceBranchListResponse(_CursorPage):
+    data: list[SkillSourceBranch] = Field(default_factory=list)
+    default_branch: str | None = None
+
+
+class SkillSourceImport(_Model):
+    id: str
+    source_id: str
+    trigger: str
+    commit_sha: str | None = None
+    status: str
+    error_code: str | None = None
+    error: str | None = None
+    created_at: str | None = None
+    validation: dict[str, int | bool] = Field(default_factory=dict)
+    creator: CreatorPayload | None = None
+
+
+class SkillSourceImportDetail(SkillSourceImport):
+    report: dict[str, Any] | None = None
+
+
+class SkillSourceImportListResponse(_CursorPage):
+    data: list[SkillSourceImport] = Field(default_factory=list)
+
+
+class SkillSourceImportResponse(_Model):
+    import_run: SkillSourceImportDetail
+
+
+class SkillSourceTeamsResponse(_Model):
+    source_id: str
+    teams: list[SkillSourceTeam] = Field(default_factory=list)
+
+
+class SkillSourceShareTargetsResponse(_Model):
+    source_id: str
+    teams: list[SkillSourceTeamName] = Field(default_factory=list)
+
+
+class SkillRepositoryEditFile(_Model):
+    path: str
+    blob_sha: str
+    editable: bool
+    shared_target: bool
+
+
+class SkillRepositoryDirectSave(_Model):
+    status: str
+    reason: str | None = None
+
+
+class SkillRepositoryEditResponse(_Model):
+    skill_id: str
+    source_id: str
+    branch: str
+    root_path: str
+    path: str
+    commit_sha: str
+    content_hash: str
+    version_id: str
+    version_content_hash: str
+    files: list[SkillRepositoryEditFile] = Field(default_factory=list)
+    direct_save: SkillRepositoryDirectSave
+
+
 class SkillVersionSummary(_Model):
     id: str
     skill_id: str
