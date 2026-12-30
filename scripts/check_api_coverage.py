@@ -14,11 +14,26 @@ import httpx
 RESOURCES = Path(__file__).resolve().parent.parent / "src" / "gumloop" / "resources"
 DOCS_INDEX = "https://docs.gumloop.com/llms.txt"
 API_PREFIX = "/api/v1"
-TOPICS = frozenset({"agents", "sessions", "skills", "triggers"})
+TOPICS = frozenset({"agents", "sessions", "skills", "triggers", "folders", "skill-sources"})
 HTTP_METHODS = frozenset({"get", "post", "put", "patch", "delete"})
 FETCH_ATTEMPTS = 3
 
 Route = tuple[str, str]
+
+BUILT_IN_AGENT = "sessions.create and sessions.stream take gumball and analytics as the agent id."
+SYNC_ONLY = "Managed skill sync runs from the CLI, so client.sync exists only on Gumloop."
+NO_METHOD: dict[str, dict[Route, str]] = {
+    "Gumloop": {
+        ("POST", "/agents/gumball/sessions"): BUILT_IN_AGENT,
+        ("POST", "/agents/analytics/sessions"): BUILT_IN_AGENT,
+    },
+    "AsyncGumloop": {
+        ("POST", "/agents/gumball/sessions"): BUILT_IN_AGENT,
+        ("POST", "/agents/analytics/sessions"): BUILT_IN_AGENT,
+        ("POST", "/skills/sync/plan"): SYNC_ONLY,
+        ("POST", "/skills/sync/download"): SYNC_ONLY,
+    },
+}
 
 
 def normalize_route(method: str, path: str) -> Route:
@@ -97,11 +112,17 @@ def read_spec_routes(file: Path) -> set[Route]:
 
 
 def find_gaps(api_routes: set[Route], sdk_routes: dict[str, set[Route]]) -> list[str]:
-    return [
+    missing = [
         f"{method} {path} has no method on {client}."
-        for client in ("Gumloop", "AsyncGumloop")
-        for method, path in sorted(filter(is_covered_topic, api_routes - sdk_routes[client]))
+        for client, skipped in NO_METHOD.items()
+        for method, path in sorted(filter(is_covered_topic, api_routes - sdk_routes[client] - skipped.keys()))
     ]
+    outdated = [
+        f"{method} {path} has a method on {client}. Take it out of NO_METHOD."
+        for client, skipped in NO_METHOD.items()
+        for method, path in sorted(skipped.keys() & sdk_routes[client])
+    ]
+    return [*missing, *outdated]
 
 
 def main() -> int:
@@ -115,15 +136,15 @@ def main() -> int:
         return 2
     checked = sum(map(is_covered_topic, api_routes))
     if not checked:
-        print("Found no agent, session, skill or trigger route to check.", file=sys.stderr)
+        print("Found no agent, session, skill, trigger or folder route to check.", file=sys.stderr)
         return 2
     gaps = find_gaps(api_routes, read_sdk_routes())
     for gap in gaps:
         print(gap, file=sys.stderr)
     if gaps:
-        print("Add a method for each route in src/gumloop/resources.", file=sys.stderr)
+        print("Add a method in src/gumloop/resources, or give the reason in NO_METHOD.", file=sys.stderr)
         return 1
-    print(f"Every one of the {checked} routes has a method.")
+    print(f"Checked {checked} routes. Each has a method or a stated reason.")
     return 0
 
 

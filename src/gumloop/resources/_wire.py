@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
+from typing import Any
 from urllib.parse import quote
 
 
@@ -11,6 +12,10 @@ def path_id(value: str) -> str:
 
 def id_list(values: str | Sequence[str]) -> list[str]:
     return [values] if isinstance(values, str) else list(values)
+
+
+def without_none(fields: dict[str, Any]) -> dict[str, Any]:
+    return {name: value for name, value in fields.items() if value is not None}
 
 
 def comma_separated(values: str | Sequence[str] | None) -> str | None:

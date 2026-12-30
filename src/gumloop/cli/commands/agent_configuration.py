@@ -16,9 +16,12 @@ from gumloop.cli.commands._run import JsonOutput
 from gumloop.cli.commands._run import Limit
 from gumloop.cli.commands._run import read_request
 from gumloop.cli.commands._run import run_command
+from gumloop.cli.commands._run import run_confirmed_command
 from gumloop.cli.commands._table import print_line
 from gumloop.cli.commands._table import print_next_cursor
 from gumloop.cli.commands._table import print_rows
+from gumloop.cli.commands._table import show_fields
+from gumloop.cli.commands._table import show_items
 from gumloop.types import AgentTriggerInviteListResponse
 from gumloop.types import AgentTriggerInviteResult
 from gumloop.types import SharedAgentTriggerListResponse
@@ -229,10 +232,104 @@ def trigger_runs(
 
 @triggers_app.command("stats")
 def trigger_stats(
-    ctx: typer.Context, agent_id: AgentId, trigger_id: TriggerId, json_output: JsonOutput = False
+    ctx: typer.Context,
+    agent_id: AgentId,
+    trigger_id: TriggerId,
+    poll_days: Annotated[
+        int | None, typer.Option("--poll-days", min=1, max=90, help="Also show what checking for new work cost by day.")
+    ] = None,
+    timezone: Annotated[str | None, typer.Option("--timezone", help="Timezone for --poll-days.")] = None,
+    json_output: JsonOutput = False,
 ) -> None:
     """Read run counts and existing run/poll credit totals."""
-    run_command(ctx, lambda client: client.agents.get_trigger_stats(agent_id, trigger_id), json_output)
+    run_command(
+        ctx,
+        lambda client: client.agents.get_trigger_stats(agent_id, trigger_id, poll_days=poll_days, timezone=timezone),
+        json_output,
+    )
+
+
+@triggers_app.command("run")
+def run_trigger(
+    ctx: typer.Context,
+    agent_id: AgentId,
+    trigger_id: TriggerId,
+    event_id: Annotated[
+        str | None, typer.Option("--event-id", help="Calendar event to prepare for. Meeting prep triggers only.")
+    ] = None,
+    yes: Yes = False,
+    json_output: JsonOutput = False,
+) -> None:
+    """Run a trigger now."""
+    run_confirmed_command(
+        ctx,
+        lambda client: client.agents.run_trigger(agent_id, trigger_id, event_id=event_id),
+        warning=f"This runs trigger {trigger_id} for real, and uses credits.",
+        yes=yes,
+        json_output=json_output,
+        show=show_fields("session_id"),
+    )
+
+
+@triggers_app.command("sharing")
+def get_trigger_sharing(
+    ctx: typer.Context, agent_id: AgentId, trigger_id: TriggerId, json_output: JsonOutput = False
+) -> None:
+    """Show whether a trigger is shared with people who use the agent."""
+    run_command(
+        ctx,
+        lambda client: client.agents.get_trigger_sharing(agent_id, trigger_id),
+        json_output,
+        show_fields("trigger_id", "is_shared"),
+    )
+
+
+@triggers_app.command("share")
+def share_trigger(
+    ctx: typer.Context, agent_id: AgentId, trigger_id: TriggerId, yes: Yes = False, json_output: JsonOutput = False
+) -> None:
+    """Let people who use the agent make their own copy of a trigger."""
+    run_confirmed_command(
+        ctx,
+        lambda client: client.agents.share_trigger(agent_id, trigger_id),
+        warning=f"Everyone who uses agent {agent_id} can make their own copy of trigger {trigger_id}.",
+        yes=yes,
+        json_output=json_output,
+        show=show_fields("trigger_id", "is_shared"),
+    )
+
+
+@triggers_app.command("unshare")
+def unshare_trigger(
+    ctx: typer.Context, agent_id: AgentId, trigger_id: TriggerId, yes: Yes = False, json_output: JsonOutput = False
+) -> None:
+    """Stop sharing a trigger."""
+    run_confirmed_command(
+        ctx,
+        lambda client: client.agents.unshare_trigger(agent_id, trigger_id),
+        warning=f"People can no longer make their own copy of trigger {trigger_id}.",
+        yes=yes,
+        json_output=json_output,
+        show=show_fields("trigger_id", "is_shared"),
+    )
+
+
+@triggers_app.command("copies")
+def list_trigger_copies(
+    ctx: typer.Context,
+    agent_id: AgentId,
+    trigger_id: TriggerId,
+    limit: Limit = None,
+    cursor: Cursor = None,
+    json_output: JsonOutput = False,
+) -> None:
+    """List the copies people made of a shared trigger."""
+    run_command(
+        ctx,
+        lambda client: client.agents.list_trigger_copies(agent_id, trigger_id, page_size=limit, cursor=cursor),
+        json_output,
+        show_items("id", "enabled", "status", "created_at", empty="No copies found."),
+    )
 
 
 def _show_shared_triggers(response: SharedAgentTriggerListResponse) -> None:

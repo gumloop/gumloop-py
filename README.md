@@ -83,7 +83,7 @@ gumloop agents update agent_abc --inactive --yes
 
 Every other command that deletes something asks the same way and takes the same `--yes`: `agents triggers delete`, `agents delete-app-rule`, `artifacts delete`, `brain sources delete`, `brain files delete`, `browser profiles delete`, `evaluations delete`, `sessions queue delete`, `skills delete` and, when this computer is linked, `browser proxy unlink`. Scripts that call them need `--yes` from version 0.5.16 on too. `brain sync --prune` does not ask: passing `--prune` is the confirmation.
 
-Commands that make something live, share it or move it ask the same way: `agents deploy`, `agents move`, `agents set-access`, `agents reflections approve`, `agents triggers invite`, `skills deploy`, and the `agents channels` commands that change a channel. When the server warns that a change affects something else, such as other agents that use the same skill, the command shows the warning and asks before it sends the change. `--yes` accepts that warning too and prints it to stderr.
+Commands that make something live, share it or move it ask the same way: `agents deploy`, `agents move`, `agents set-access`, `agents reflections approve`, `agents triggers invite`, `skills deploy`, `agents test`, `agents push`, `agents restore`, the `agents channels` commands that change a channel, and the other commands whose `--help` shows `--yes`. When the server warns that a change affects something else, such as other agents that use the same skill, the command shows the warning and asks before it sends the change. `--yes` accepts that warning too and prints it to stderr.
 
 ### Work on an agent from outside the app
 
@@ -109,6 +109,36 @@ client.agents.deploy_version("agent_abc", draft.id)
 report = client.agents.get_performance("agent_abc", start_date="2026-12-01", end_date="2026-12-29", by=["triggers"])
 print(report.totals.credits, report.by.get("triggers"), report.hidden)
 ```
+
+### Keep an agent in a folder
+
+```bash
+gumloop agents pull agent_abc ekko      # prompt.md, agent.json, triggers.json, rules.json, tests.json and skills/
+gumloop agents diff ekko
+gumloop agents test ekko                # saves a draft and runs tests.json on it
+gumloop agents push ekko                # makes that same draft live
+gumloop agents restore VERSION_ID ekko  # goes back, and puts back the skills this folder saw then
+```
+
+```json
+{
+  "judge_model": "typesafe/jev-1.14",
+  "pass_score": 0.5,
+  "tests": [
+    {
+      "name": "Uses the built-in reminder",
+      "input": "Remind me tomorrow at 9 to call Acme",
+      "expect": "It sets the built-in reminder and does not create a trigger.",
+      "credits_under": 300,
+      "runs": 3
+    }
+  ]
+}
+```
+
+Test sessions are real: they use credits, and a message the agent sends is sent. `push` is refused if someone changed the live agent since you pulled. Anything missing from the folder stays live and is reported. Accounts and secrets are never written to the folder.
+
+An agent version does not remember the text of its skills. `restore` uses what the folder recorded while that version was live, so a skill it never saw keeps the text it has now, and the command says which. Putting a skill back changes it for every agent that uses it.
 
 In `agents.update`, leaving out `folder_id` keeps the folder and `folder_id=None` moves the agent out of it. In `agents.update_trigger`, `model_name=None` and `reasoning_effort=None` go back to the agent's own.
 

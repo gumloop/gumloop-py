@@ -16,8 +16,12 @@ from gumloop.cli.commands._confirmation import confirm_or_exit
 from gumloop.cli.commands._run import VersionState
 from gumloop.cli.commands._text_input import resolve_system_prompt
 from gumloop.cli.commands.agent_configuration import configuration_app
+from gumloop.cli.commands.agent_folder import agent_folder_app
 from gumloop.cli.commands.agent_insights import agent_insights_app
+from gumloop.cli.commands.agent_pulse import pulse_app
 from gumloop.cli.commands.agent_reach import agent_reach_app
+from gumloop.cli.commands.agent_setup import agent_setup_app
+from gumloop.cli.commands.agent_slack import slack_bots_app
 from gumloop.cli.commands.agent_versions import agent_versions_app
 from gumloop.cli.console import console
 from gumloop.cli.console import print_json
@@ -28,8 +32,12 @@ from gumloop.types import AgentUpdateRequest
 agents_app = typer.Typer(help="Manage Gumloop agents.", no_args_is_help=True, rich_markup_mode="rich")
 agents_app.add_typer(configuration_app)
 agents_app.add_typer(agent_versions_app)
+agents_app.add_typer(agent_folder_app)
 agents_app.add_typer(agent_insights_app)
 agents_app.add_typer(agent_reach_app)
+agents_app.add_typer(agent_setup_app)
+agents_app.add_typer(slack_bots_app, name="slack-bots")
+agents_app.add_typer(pulse_app, name="pulse")
 
 
 @agents_app.command(

@@ -10,6 +10,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | --- | --- | --- |
 | Agent configuration, attachments, subagents, abilities, evaluations | `client.agents` | `gumloop agents` |
 | Agent versions: list drafts, save a draft, make one live, go back | `client.agents.list_versions`, `save_draft_version`, `deploy_version` | `gumloop agents versions`, `draft`, `deploy` |
+| Keep an agent in a folder: pull, compare, test, push, go back | Built on the client methods | `gumloop agents pull`, `diff`, `test`, `push`, `restore` |
 | Copy, move, file and archive agents | `client.agents.clone`, `move`, `update(folder_id=...)`, `archive`, `unarchive`, `bulk_archive`, `bulk_unarchive` | `gumloop agents clone`, `move`, `update --folder-id`, `archive`, `unarchive`, `bulk-archive`, `bulk-unarchive` |
 | Agent performance and tool activity | `client.agents.get_performance`, `list_activity` | `gumloop agents performance`, `activity` |
 | Who can use an agent | `client.agents.get_access`, `update_access` | `gumloop agents access`, `set-access` |
@@ -18,8 +19,15 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Agent app rules | `client.agents.list_app_rules`, `create_app_rule`, `update_app_rule`, `delete_app_rule` | `gumloop agents app-rules`, `create-app-rule`, `update-app-rule`, `delete-app-rule` |
 | Agent channels: email, hosted page, iMessage, Slack, Teams | `client.agents` channel methods | `gumloop agents channels` |
 | Shared triggers and their invites | `client.agents.list_shared_triggers`, `subscribe_to_trigger` and trigger invite methods | `gumloop agents triggers shared`, `subscribe`, `invites`, `invite`, `withdraw-invite`, `resend-invite` |
+| Run a trigger now, share it, see its copies | `client.agents.run_trigger`, `get_trigger_sharing`, `share_trigger`, `unshare_trigger`, `list_trigger_copies` | `gumloop agents triggers run`, `sharing`, `share`, `unshare`, `copies` |
+| Agent setup: connections, environment variables, registry, scheduled reports, service accounts, who sees sessions, ownership, personal settings | `client.agents` setup methods | `gumloop agents connections`, `env`, `registry`, `reports`, `service-account`, `session-visibility`, `claim-ownership`, `user-settings` |
+| An agent's own Slack bots | `client.agents` Slack bot methods | `gumloop agents slack-bots` |
+| What an agent has learned | `client.agents.query_wiki`, `delete_wiki_fact` | `gumloop agents wiki` |
+| Gumball Pulse | `client.agents.pulse` | `gumloop agents pulse` |
 | Skill versions and archive | `client.skills` version and archive methods | `gumloop skills versions`, `version`, `draft`, `deploy`, `archive`, `unarchive` |
+| Skill details, files, use, moves, promotion and organization access | `client.skills` detail and organization methods | `gumloop skills get`, `file`, `used-by`, `move`, `promote`, `general-access`, `teams`, `sources` |
 | Session archive and paged messages | `client.sessions` archive methods, `client.sessions.list_messages` | `gumloop sessions archive`, `unarchive`, `messages` |
+| Session subagents, artifacts, evaluation, tags and delete | `client.sessions.list_subagents`, `list_artifacts`, `get_evaluation`, `update_evaluation_tags`, `delete` | `gumloop sessions subagents`, `artifacts`, `evaluation`, `tag`, `delete` |
 | Agent conversations and resumable event streams | `client.sessions` | `gumloop sessions` |
 | Session-file inputs | `client.sessions.upload_file` and message attachments | `gumloop sessions upload`, `send --file` |
 | Pending tool approvals and human input | `client.sessions.resolve_approvals` | `gumloop sessions approvals` |
@@ -35,7 +43,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Linking this computer for agents' browser traffic | `client.custom_proxies` (list, register, set default and delete) | `gumloop browser proxy` |
 | Connected Brain source inspection, sync history, issues, indexed children, and sync requests | `client.brain` | `gumloop brain sources` |
 | Integration trigger catalog, account selection/configuration, and run history | `client.agents` trigger methods | `gumloop agents triggers` |
-| Team and organization membership discovery | `client.teams.list`, `client.organizations.list` | `gumloop teams list`, `gumloop organizations list` |
+| Team, organization and folder discovery | `client.teams.list`, `client.organizations.list`, `client.organizations.list_agents`, `client.folders.list` | `gumloop teams list`, `gumloop organizations list`, `gumloop organizations agents`, `gumloop folders list` |
 | WebRTC voice sessions | `client.voice.start`, `client.voice.retrieve`, `client.voice.end` | Python SDK only |
 | Database queries, bulk inserts, file uploads and file links | `client.databases.query`, `client.databases.insert`, `client.databases.upload_file`, `client.databases.files` | Python SDK only |
 | An artifact's saved queries and file links, from that artifact's scripts | `client.saved_queries.query`, `client.saved_queries.write`, `client.saved_queries.files` | Python SDK only |

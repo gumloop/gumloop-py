@@ -18,6 +18,7 @@ from gumloop.cli.commands._run import run_reviewed_command
 from gumloop.cli.commands._table import print_line
 from gumloop.cli.commands._text_input import resolve_system_prompt
 from gumloop.cli.errors import exit_with_error
+from gumloop.types import AgentMoveResponse
 from gumloop.types import AgentResponse
 from gumloop.types import AgentVersionDeployResponse
 from gumloop.types import AgentVersionResponse
@@ -165,17 +166,27 @@ def move(
     confirm_or_exit(
         warning=(
             f"This moves agent {agent_id} to {destination}. People in its current workspace can lose access, and"
-            " accounts that belong to that workspace are disconnected."
+            " accounts and triggers that belong to that workspace are removed."
         ),
         question=f"Move agent {agent_id} to {destination}?",
         yes=yes,
         json_output=json_output,
     )
+
+    def show(response: AgentMoveResponse) -> None:
+        print_line(f"Moved {agent_id} to {destination}.")
+        if response.deleted_trigger_count:
+            print_line(
+                f"  Triggers deleted, because they belonged to the old workspace: {response.deleted_trigger_count}"
+            )
+        if response.unshared_skill_ids:
+            print_line(f"  Skills the agent lost: {', '.join(response.unshared_skill_ids)}")
+
     run_reviewed_command(
         ctx,
         lambda client, codes: client.agents.move(agent_id, destination_team_id, confirmed_warnings=codes),
         question=f"Move agent {agent_id} to {destination}?",
         yes=yes,
         json_output=json_output,
-        show=lambda _: print_line(f"Moved {agent_id} to {destination}."),
+        show=show,
     )

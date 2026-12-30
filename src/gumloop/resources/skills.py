@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
 from typing import Literal
+from urllib.parse import quote
 
 from gumloop._http import AsyncHttpClient
 from gumloop._http import HttpClient
@@ -13,14 +14,22 @@ from gumloop.resources._item_access import item_access_body
 from gumloop.resources._wire import confirmation_headers
 from gumloop.resources._wire import id_list
 from gumloop.resources._wire import path_id
+from gumloop.resources._wire import without_none
 from gumloop.types import ArchiveResponse
 from gumloop.types import BulkArchiveResponse
 from gumloop.types import ItemAccessChangeResponse
 from gumloop.types import ItemAccessResponse
 from gumloop.types import SkillDeleteResponse
+from gumloop.types import SkillDetailResponse
 from gumloop.types import SkillDownloadResponse
+from gumloop.types import SkillGeneralAccessResponse
 from gumloop.types import SkillListResponse
+from gumloop.types import SkillMoveResponse
+from gumloop.types import SkillPromoteResponse
 from gumloop.types import SkillResponse
+from gumloop.types import SkillSourcesResponse
+from gumloop.types import SkillTeamsResponse
+from gumloop.types import SkillUsedByResponse
 from gumloop.types import SkillVersionListResponse
 from gumloop.types import SkillVersionResponse
 
@@ -187,6 +196,88 @@ class Skills:
             )
         )
 
+    def retrieve(self, skill_id: str, *, version_id: str | None = None) -> SkillDetailResponse:
+        return SkillDetailResponse.model_validate(
+            self._client.get(f"skills/{path_id(skill_id)}", params={"version_id": version_id})
+        )
+
+    def get_file(self, skill_id: str, filename: str, *, version_id: str | None = None) -> bytes:
+        return self._client.get_bytes(
+            f"skills/{path_id(skill_id)}/files/{quote(filename)}", params={"version_id": version_id}
+        )
+
+    def get_used_by(self, skill_id: str) -> SkillUsedByResponse:
+        return SkillUsedByResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/used-by"))
+
+    def move(
+        self,
+        skill_id: str,
+        destination_team_id: str | None,
+        *,
+        detach_agents: bool | None = None,
+        dry_run: bool | None = None,
+    ) -> SkillMoveResponse:
+        return SkillMoveResponse.model_validate(
+            self._client.post(
+                f"skills/{path_id(skill_id)}/move",
+                json={
+                    "destination_team_id": destination_team_id,
+                    **without_none({"detach_agents": detach_agents, "dry_run": dry_run}),
+                },
+            )
+        )
+
+    def promote(
+        self,
+        skill_id: str,
+        source_id: str,
+        destination_path: str,
+        *,
+        dry_run: bool | None = None,
+        review_id: str | None = None,
+    ) -> SkillPromoteResponse:
+        return SkillPromoteResponse.model_validate(
+            self._client.post(
+                f"skills/{path_id(skill_id)}/promote",
+                json=without_none(
+                    {
+                        "source_id": source_id,
+                        "destination_path": destination_path,
+                        "dry_run": dry_run,
+                        "review_id": review_id,
+                    }
+                ),
+            )
+        )
+
+    def get_general_access(self, skill_id: str) -> SkillGeneralAccessResponse:
+        return SkillGeneralAccessResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/general-access"))
+
+    def update_general_access(
+        self, skill_id: str, access: str, *, role: str | None = None
+    ) -> SkillGeneralAccessResponse:
+        return SkillGeneralAccessResponse.model_validate(
+            self._client.put(
+                f"skills/{path_id(skill_id)}/general-access", json=without_none({"access": access, "role": role})
+            )
+        )
+
+    def list_teams(self, skill_id: str) -> SkillTeamsResponse:
+        return SkillTeamsResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/teams"))
+
+    def set_team(self, skill_id: str, team_id: str, role: str) -> SkillTeamsResponse:
+        return SkillTeamsResponse.model_validate(
+            self._client.put(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}", json={"role": role})
+        )
+
+    def remove_team(self, skill_id: str, team_id: str) -> SkillTeamsResponse:
+        return SkillTeamsResponse.model_validate(
+            self._client.delete(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}")
+        )
+
+    def list_sources(self, *, team_id: str | None = None) -> SkillSourcesResponse:
+        return SkillSourcesResponse.model_validate(self._client.get("skill-sources", params={"team_id": team_id}))
+
 
 class AsyncSkills:
     def __init__(self, client: AsyncHttpClient) -> None:
@@ -341,3 +432,87 @@ class AsyncSkills:
                 extra_headers=confirmation_headers(confirmed_warnings),
             )
         )
+
+    async def retrieve(self, skill_id: str, *, version_id: str | None = None) -> SkillDetailResponse:
+        return SkillDetailResponse.model_validate(
+            await self._client.get(f"skills/{path_id(skill_id)}", params={"version_id": version_id})
+        )
+
+    async def get_file(self, skill_id: str, filename: str, *, version_id: str | None = None) -> bytes:
+        return await self._client.get_bytes(
+            f"skills/{path_id(skill_id)}/files/{quote(filename)}", params={"version_id": version_id}
+        )
+
+    async def get_used_by(self, skill_id: str) -> SkillUsedByResponse:
+        return SkillUsedByResponse.model_validate(await self._client.get(f"skills/{path_id(skill_id)}/used-by"))
+
+    async def move(
+        self,
+        skill_id: str,
+        destination_team_id: str | None,
+        *,
+        detach_agents: bool | None = None,
+        dry_run: bool | None = None,
+    ) -> SkillMoveResponse:
+        return SkillMoveResponse.model_validate(
+            await self._client.post(
+                f"skills/{path_id(skill_id)}/move",
+                json={
+                    "destination_team_id": destination_team_id,
+                    **without_none({"detach_agents": detach_agents, "dry_run": dry_run}),
+                },
+            )
+        )
+
+    async def promote(
+        self,
+        skill_id: str,
+        source_id: str,
+        destination_path: str,
+        *,
+        dry_run: bool | None = None,
+        review_id: str | None = None,
+    ) -> SkillPromoteResponse:
+        return SkillPromoteResponse.model_validate(
+            await self._client.post(
+                f"skills/{path_id(skill_id)}/promote",
+                json=without_none(
+                    {
+                        "source_id": source_id,
+                        "destination_path": destination_path,
+                        "dry_run": dry_run,
+                        "review_id": review_id,
+                    }
+                ),
+            )
+        )
+
+    async def get_general_access(self, skill_id: str) -> SkillGeneralAccessResponse:
+        return SkillGeneralAccessResponse.model_validate(
+            await self._client.get(f"skills/{path_id(skill_id)}/general-access")
+        )
+
+    async def update_general_access(
+        self, skill_id: str, access: str, *, role: str | None = None
+    ) -> SkillGeneralAccessResponse:
+        return SkillGeneralAccessResponse.model_validate(
+            await self._client.put(
+                f"skills/{path_id(skill_id)}/general-access", json=without_none({"access": access, "role": role})
+            )
+        )
+
+    async def list_teams(self, skill_id: str) -> SkillTeamsResponse:
+        return SkillTeamsResponse.model_validate(await self._client.get(f"skills/{path_id(skill_id)}/teams"))
+
+    async def set_team(self, skill_id: str, team_id: str, role: str) -> SkillTeamsResponse:
+        return SkillTeamsResponse.model_validate(
+            await self._client.put(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}", json={"role": role})
+        )
+
+    async def remove_team(self, skill_id: str, team_id: str) -> SkillTeamsResponse:
+        return SkillTeamsResponse.model_validate(
+            await self._client.delete(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}")
+        )
+
+    async def list_sources(self, *, team_id: str | None = None) -> SkillSourcesResponse:
+        return SkillSourcesResponse.model_validate(await self._client.get("skill-sources", params={"team_id": team_id}))

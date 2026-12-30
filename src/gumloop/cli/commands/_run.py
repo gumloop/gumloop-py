@@ -15,6 +15,7 @@ from gumloop import Gumloop
 from gumloop import GumloopError
 from gumloop.cli.commands._args_input import resolve_json_args
 from gumloop.cli.commands._confirmation import call_with_review
+from gumloop.cli.commands._confirmation import confirm_or_exit
 from gumloop.cli.console import console
 from gumloop.cli.console import print_json
 from gumloop.cli.context import CliContext
@@ -54,6 +55,19 @@ def run_command(
     except (GumloopError, ValidationError, httpx.HTTPError) as error:
         exit_with_error(error, json_output=json_output)
     _print_response(response, json_output, show)
+
+
+def run_confirmed_command(
+    ctx: typer.Context,
+    operation: Callable[[Gumloop], T],
+    *,
+    warning: str,
+    yes: bool,
+    json_output: bool,
+    show: Callable[[T], None],
+) -> None:
+    confirm_or_exit(warning=warning, question="Go ahead?", yes=yes, json_output=json_output)
+    run_command(ctx, operation, json_output, show)
 
 
 def run_reviewed_command(

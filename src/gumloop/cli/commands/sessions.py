@@ -37,6 +37,7 @@ from gumloop.cli.commands._table import format_number
 from gumloop.cli.commands._table import print_line
 from gumloop.cli.commands._table import print_next_cursor
 from gumloop.cli.commands._text_input import resolve_text_input
+from gumloop.cli.commands.session_details import session_details_app
 from gumloop.cli.commands.session_queue import queue_app
 from gumloop.cli.console import console
 from gumloop.cli.console import print_json
@@ -53,6 +54,7 @@ sessions_app = typer.Typer(
     rich_markup_mode="rich",
 )
 sessions_app.add_typer(queue_app, name="queue")
+sessions_app.add_typer(session_details_app)
 
 
 def _print_reply(session: Session) -> None:

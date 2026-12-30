@@ -25,6 +25,7 @@ jobs:
       - run: uv run --frozen ruff format --check .
       - run: uv run --frozen ruff check .
       - run: uv lock --check
+      - run: uv run --frozen python scripts/generate_cli_reference.py --check
       - name: Check installer script syntax
         run: |
           for script in scripts/install.sh scripts/import-logins.sh; do

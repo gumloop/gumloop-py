@@ -1,6 +1,6 @@
 # Gumloop CLI command reference
 
-Condensed flag reference. `gumloop <command> --help` is always authoritative. Global flags on every command: `--team-id` (`GUMLOOP_TEAM_ID`), `--base-url` (`GUMLOOP_BASE_URL`), `--version`/`-V`, `--help`/`-h`.
+Notes on the common commands. [all-commands.md](all-commands.md) lists every one. `gumloop <command> --help` is always authoritative. Global flags on every command: `--team-id` (`GUMLOOP_TEAM_ID`), `--base-url` (`GUMLOOP_BASE_URL`), `--version`/`-V`, `--help`/`-h`.
 
 ## Authentication
 
@@ -71,6 +71,22 @@ gumloop agents triggers withdraw-invite|resend-invite <agent_id> <trigger_id> <i
 ```
 
 `agents draft` takes skills and Brain sources through JSON: `{"skills":[{"skill_id":"skill_1","operation":"attach","version_id":"version_9"}]}`. Leave out `version_id` to use the skill's live version. `--version` is the agent's version you last read, from `agents get --json`; the call is refused if the agent changed since.
+
+### An agent in a folder
+
+```bash
+gumloop agents pull [agent_id] [folder] [--merged | --force] [--json]
+gumloop agents diff [folder] [--json]
+gumloop agents test [folder] [--timeout seconds] [--fresh] [--yes] [--json]
+gumloop agents push [folder] [--yes] [--json]
+gumloop agents restore <version_id> [folder] [--force] [--yes] [--json]
+```
+
+- `pull` writes `prompt.md`, `agent.json`, `triggers.json`, `rules.json`, `tests.json` and `skills/<name>/`. Run it again in the folder to refresh it. If a file changed both here and live, nothing is written and the live copy goes to `.gumloop/live`: merge it into your file and pull with `--merged`, or drop your changes with `--force`.
+- Accounts, secrets and webhook addresses are never written to the folder. When a tool uses a chosen account, the `tools` list cannot be pushed from the folder; use `agents attach-mcp-server`.
+- `test` starts real sessions. If a reply is lost, run it again: it reads the session it started and never starts a second one. `--fresh` starts new ones. It exits 1 unless every run passes.
+- `push` makes the tested draft live, then updates triggers and rules. It is refused if someone changed the live agent since the pull. A trigger, rule or file missing from the folder is reported and stays live. New triggers, rules and skills are reported, not created.
+- `restore` brings back a version's prompt, settings, tools and list of skills. It also puts back the text each skill had when this folder last saw that version live, and that changes the skill for every agent that uses it. A skill the folder has no record of keeps its text, and the command says so. Triggers and rules stay as they are.
 
 `agents performance` splits with `--by`: `triggers`, `models`, `members`, `sources`, `slack_channels`, `use_cases`, `outcomes`, `connectors`, `skills`, `knowledge_sources`, `subagents`, `artifacts`, `changes`. Dates are UTC days and default to the last 30. Parts you may not see are listed under `hidden`.
 

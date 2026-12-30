@@ -147,6 +147,16 @@ class HttpClient:
     def get(self, path: str, *, params: Mapping[str, Any] | None = None, scoped: bool = True) -> Any:
         return self._request("GET", path, params=_omit_none_params(params), scoped=scoped)
 
+    def get_bytes(self, path: str, *, params: Mapping[str, Any] | None = None) -> bytes:
+        response = self._client.get(
+            path,
+            headers=auth_headers(self.access_token, self.user_id),
+            params=self._scoped_params(_omit_none_params(params)),
+        )
+        if response.status_code >= 400:
+            raise to_api_error(response)
+        return response.content
+
     def post(
         self,
         path: str,
@@ -381,6 +391,16 @@ class AsyncHttpClient:
 
     async def get(self, path: str, *, params: Mapping[str, Any] | None = None, scoped: bool = True) -> Any:
         return await self._request("GET", path, params=_omit_none_params(params), scoped=scoped)
+
+    async def get_bytes(self, path: str, *, params: Mapping[str, Any] | None = None) -> bytes:
+        response = await self._client.get(
+            path,
+            headers=auth_headers(self.access_token, self.user_id),
+            params=self._scoped_params(_omit_none_params(params)),
+        )
+        if response.status_code >= 400:
+            raise to_api_error(response)
+        return response.content
 
     async def post(
         self,

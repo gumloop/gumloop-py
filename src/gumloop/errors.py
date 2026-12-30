@@ -84,3 +84,13 @@ def to_api_error(response: httpx.Response) -> APIStatusError:
         message = fallback
 
     return APIStatusError(message, status_code=response.status_code, body=body)
+
+
+def describe_error(error: Exception) -> str:
+    message = str(error) or type(error).__name__
+    if not isinstance(error, APIStatusError) or error.code != "api_key_action_required":
+        return message
+    actions = error.details.get("required_actions")
+    if not isinstance(actions, list) or not actions:
+        return message
+    return f"{message} This API key is missing: {', '.join(map(str, actions))}."

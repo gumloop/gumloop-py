@@ -17,14 +17,19 @@ from gumloop.resources._validation import request_validation
 from gumloop.resources._wire import confirmation_headers
 from gumloop.resources._wire import id_list
 from gumloop.resources._wire import path_id
+from gumloop.resources._wire import without_none
 from gumloop.types import ArchiveResponse
 from gumloop.types import BulkArchiveResponse
 from gumloop.types import ItemAccessChangeResponse
 from gumloop.types import ItemAccessResponse
 from gumloop.types import SessionApprovalsRequest
 from gumloop.types import SessionApprovalsResponse
+from gumloop.types import SessionArtifactListResponse
 from gumloop.types import SessionContinueRequest
 from gumloop.types import SessionCreateRequest
+from gumloop.types import SessionDeleteResponse
+from gumloop.types import SessionEvaluationResponse
+from gumloop.types import SessionEvaluationTagsResponse
 from gumloop.types import SessionFileResponse
 from gumloop.types import SessionListResponse
 from gumloop.types import SessionMessageListResponse
@@ -32,6 +37,7 @@ from gumloop.types import SessionMessageReceipt
 from gumloop.types import SessionQueuedMessageResponse
 from gumloop.types import SessionQueueResponse
 from gumloop.types import SessionResponse
+from gumloop.types import SessionSubagentListResponse
 from gumloop.types import SessionUpdateRequest
 from gumloop.types import StreamEvent
 
@@ -327,6 +333,66 @@ class Sessions:
             )
         )
 
+    def delete(self, session_id: str) -> SessionDeleteResponse:
+        return SessionDeleteResponse.model_validate(self._client.delete(f"sessions/{path_id(session_id)}"))
+
+    def list_subagents(
+        self, session_id: str, *, page_size: int | None = None, cursor: str | None = None
+    ) -> SessionSubagentListResponse:
+        return SessionSubagentListResponse.model_validate(
+            self._client.get(
+                f"sessions/{path_id(session_id)}/subagents", params={"page_size": page_size, "cursor": cursor}
+            )
+        )
+
+    def list_artifacts(
+        self, session_id: str, *, page_size: int | None = None, cursor: str | None = None
+    ) -> SessionArtifactListResponse:
+        return SessionArtifactListResponse.model_validate(
+            self._client.get(
+                f"sessions/{path_id(session_id)}/artifacts", params={"page_size": page_size, "cursor": cursor}
+            )
+        )
+
+    def get_evaluation(self, session_id: str) -> SessionEvaluationResponse:
+        return SessionEvaluationResponse.model_validate(self._client.get(f"sessions/{path_id(session_id)}/evaluation"))
+
+    def update_evaluation_tags(
+        self,
+        session_id: str,
+        *,
+        attach: str | Sequence[str] | None = None,
+        detach: str | Sequence[str] | None = None,
+    ) -> SessionEvaluationTagsResponse:
+        fields = {"attach": attach, "detach": detach}
+        return SessionEvaluationTagsResponse.model_validate(
+            self._client.patch(
+                f"sessions/{path_id(session_id)}/evaluation/tags",
+                json={name: id_list(tags) for name, tags in fields.items() if tags is not None},
+            )
+        )
+
+    def reorder_queue(
+        self,
+        session_id: str,
+        *,
+        queued_message_ids: Sequence[str] | None = None,
+        queued_message_id: str | None = None,
+        before_queued_message_id: str | None = None,
+    ) -> SessionQueueResponse:
+        return SessionQueueResponse.model_validate(
+            self._client.patch(
+                f"sessions/{path_id(session_id)}/queue/order",
+                json=without_none(
+                    {
+                        "queued_message_ids": None if queued_message_ids is None else id_list(queued_message_ids),
+                        "queued_message_id": queued_message_id,
+                        "before_queued_message_id": before_queued_message_id,
+                    }
+                ),
+            )
+        )
+
 
 class AsyncSessions:
     def __init__(self, client: AsyncHttpClient) -> None:
@@ -610,5 +676,67 @@ class AsyncSessions:
                 "sessions/bulk-unarchive",
                 json={"item_ids": id_list(item_ids)},
                 extra_headers=confirmation_headers(confirmed_warnings),
+            )
+        )
+
+    async def delete(self, session_id: str) -> SessionDeleteResponse:
+        return SessionDeleteResponse.model_validate(await self._client.delete(f"sessions/{path_id(session_id)}"))
+
+    async def list_subagents(
+        self, session_id: str, *, page_size: int | None = None, cursor: str | None = None
+    ) -> SessionSubagentListResponse:
+        return SessionSubagentListResponse.model_validate(
+            await self._client.get(
+                f"sessions/{path_id(session_id)}/subagents", params={"page_size": page_size, "cursor": cursor}
+            )
+        )
+
+    async def list_artifacts(
+        self, session_id: str, *, page_size: int | None = None, cursor: str | None = None
+    ) -> SessionArtifactListResponse:
+        return SessionArtifactListResponse.model_validate(
+            await self._client.get(
+                f"sessions/{path_id(session_id)}/artifacts", params={"page_size": page_size, "cursor": cursor}
+            )
+        )
+
+    async def get_evaluation(self, session_id: str) -> SessionEvaluationResponse:
+        return SessionEvaluationResponse.model_validate(
+            await self._client.get(f"sessions/{path_id(session_id)}/evaluation")
+        )
+
+    async def update_evaluation_tags(
+        self,
+        session_id: str,
+        *,
+        attach: str | Sequence[str] | None = None,
+        detach: str | Sequence[str] | None = None,
+    ) -> SessionEvaluationTagsResponse:
+        fields = {"attach": attach, "detach": detach}
+        return SessionEvaluationTagsResponse.model_validate(
+            await self._client.patch(
+                f"sessions/{path_id(session_id)}/evaluation/tags",
+                json={name: id_list(tags) for name, tags in fields.items() if tags is not None},
+            )
+        )
+
+    async def reorder_queue(
+        self,
+        session_id: str,
+        *,
+        queued_message_ids: Sequence[str] | None = None,
+        queued_message_id: str | None = None,
+        before_queued_message_id: str | None = None,
+    ) -> SessionQueueResponse:
+        return SessionQueueResponse.model_validate(
+            await self._client.patch(
+                f"sessions/{path_id(session_id)}/queue/order",
+                json=without_none(
+                    {
+                        "queued_message_ids": None if queued_message_ids is None else id_list(queued_message_ids),
+                        "queued_message_id": queued_message_id,
+                        "before_queued_message_id": before_queued_message_id,
+                    }
+                ),
             )
         )

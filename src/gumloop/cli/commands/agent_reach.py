@@ -222,6 +222,10 @@ def _print_channels(channels: list[AgentChannel]) -> None:
     )
 
 
+def show_channel(channel: AgentChannel) -> None:
+    _print_channels([channel])
+
+
 def _show_channels(response: AgentChannelListResponse) -> None:
     if response.data:
         _print_channels(response.data)
@@ -239,7 +243,7 @@ def _change_channel(
     json_output: bool,
 ) -> None:
     confirm_or_exit(warning=warning, question="Change this channel?", yes=yes, json_output=json_output)
-    run_command(ctx, operation, json_output, lambda channel: _print_channels([channel]))
+    run_command(ctx, operation, json_output, show_channel)
 
 
 @channels_app.command("list")
@@ -393,7 +397,7 @@ def add_teams_channel(
         ctx,
         lambda client: client.agents.add_teams_channel(agent_id, channel_id),
         json_output,
-        lambda channel: _print_channels([channel]),
+        show_channel,
     )
 
 
