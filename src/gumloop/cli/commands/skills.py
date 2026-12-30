@@ -30,7 +30,6 @@ from gumloop.cli.commands._table import print_next_cursor
 from gumloop.cli.commands._table import print_rows
 from gumloop.cli.commands.skill_details import SkillId
 from gumloop.cli.commands.skill_details import skill_details_app
-from gumloop.cli.commands.skill_sources import skill_sources_app
 from gumloop.cli.console import console
 from gumloop.cli.console import print_json
 from gumloop.cli.context import CliContext
@@ -41,7 +40,6 @@ from gumloop.types import SkillVersionResponse
 
 skills_app = typer.Typer(help="Manage and share Gumloop skills.", no_args_is_help=True, rich_markup_mode="rich")
 skills_app.add_typer(skill_details_app)
-skills_app.add_typer(skill_sources_app, name="sources")
 
 
 def read_skill_files(files: list[Path]) -> list[SkillFile]:

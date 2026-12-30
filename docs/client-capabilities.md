@@ -4,7 +4,7 @@
 
 The CLI uses these same resources. Run `gumloop <group> <command> --help` for the command's accepted fields, and use `--json` when consuming its output from a script.
 
-The feature parity audit adds client adapters over existing APIs and selected backend additions. New backend-dependent methods require the corresponding server deployment; installing the client alone does not make them available. Team administration, membership controls, custom roles, credit caps for roles and usage tiers, and organization exports remain main-platform features. Team and organization discovery, organization numbers and the organization settings listed below are available.
+The feature parity audit adds client adapters over existing APIs and selected backend additions. New backend-dependent methods require the corresponding server deployment; installing the client alone does not make them available. Organization and team administration, membership controls, custom roles, credit caps, and organization exports remain main-platform features; read-only team and organization discovery is available.
 
 | Capability | Python resource | CLI entry point |
 | --- | --- | --- |
@@ -23,15 +23,10 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Agent setup: connections, environment variables, registry, scheduled reports, service accounts, who sees sessions, ownership, personal settings | `client.agents` setup methods | `gumloop agents connections`, `env`, `registry`, `reports`, `service-account`, `session-visibility`, `claim-ownership`, `user-settings` |
 | Create and install an agent's own Slack bots | `client.agents` Slack bot methods | `gumloop agents slack-bots` |
 | What an agent has learned | `client.agents.query_wiki`, `delete_wiki_fact` | `gumloop agents wiki` |
-| Gumball Pulse and its briefs | `client.agents.pulse` | `gumloop agents pulse` |
 | The values an agent's settings can take | `client.agents.get_setting_options` | `gumloop agents setting-options` |
 | Reflection and session counts | `client.agents.get_reflection_stats`, `client.sessions.get_histogram`, `get_stats` | `gumloop agents reflections stats`, `gumloop sessions histogram`, `stats` |
-| Requests: the ones waiting on you, the ones you sent, sending and answering | `client.requests` | `gumloop requests` |
-| Reports sent to you, and stopping one | `client.notifications` | `gumloop notifications` |
-| Archived agents, skills, files, sessions and databases | `client.archived_items.list`, `client.organizations.list_archived_items` | `gumloop archived-items list`, `gumloop organizations archived-items` |
 | Skill versions and archive | `client.skills` version and archive methods | `gumloop skills versions`, `version`, `deploy`, `archive`, `unarchive` |
-| Skill details, files, use, moves, promotion and organization access | `client.skills` detail and organization methods | `gumloop skills get`, `file`, `used-by`, `move`, `promote`, `general-access`, `teams`, `share-targets` |
-| Skills synced from GitHub: sources, repositories, imports, sharing, and a synced skill's files in the repository | `client.skills.sources`, `client.skills.get_repository_edit`, `get_repository_edit_file` | `gumloop skills sources`, `gumloop skills repository-edit`, `repository-file` |
+| Skill details, files, use and moves | `client.skills` detail methods | `gumloop skills get`, `file`, `used-by`, `move` |
 | Session archive and paged messages | `client.sessions` archive methods, `client.sessions.list_messages` | `gumloop sessions archive`, `unarchive`, `messages` |
 | Session subagents, artifacts, evaluation, tags and delete | `client.sessions.list_subagents`, `list_artifacts`, `get_evaluation`, `update_evaluation_tags`, `delete` | `gumloop sessions subagents`, `artifacts`, `evaluation`, `tag`, `delete` |
 | Agent conversations and resumable event streams | `client.sessions` | `gumloop sessions` |
@@ -49,9 +44,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Linking this computer for agents' browser traffic | `client.custom_proxies` (list, register, set default and delete) | `gumloop browser proxy` |
 | Connected Brain source inspection, sync history, issues, indexed children, and sync requests | `client.brain` | `gumloop brain sources` |
 | Integration trigger catalog, account selection/configuration, and run history | `client.agents` trigger methods | `gumloop agents triggers` |
-| Organization numbers: one method reads any insights view, named by `OrganizationInsightsView` | `client.organizations.get_insights`, `list_agent_credit_usage` | `gumloop organizations insights`, `credit-usage` |
-| Organization settings: agent defaults, resources every agent gets, agent registry, Slack and Microsoft access, organization skills, session privacy, scheduled reports, evaluation targets | `client.organizations` | `gumloop organizations agent-defaults`, `agent-resources`, `agent-registry`, `provider-tenants`, `channel-access`, `skills`, `session-privacy`, `reports`, `evaluation-members`, `evaluation-agents`, `evaluation-builder-sessions`, `set-gumball-name` |
-| Team, organization and folder discovery | `client.teams.list`, `client.organizations.list`, `client.organizations.list_agents`, `client.folders.list` | `gumloop teams list`, `gumloop organizations list`, `gumloop organizations agents`, `gumloop folders list` |
+| Team, organization and folder discovery | `client.teams.list`, `client.organizations.list`, `client.folders.list` | `gumloop teams list`, `gumloop organizations list`, `gumloop folders list` |
 | WebRTC voice sessions | `client.voice.start`, `client.voice.retrieve`, `client.voice.end` | Python SDK only |
 | Database queries, bulk inserts, file uploads and file links | `client.databases.query`, `client.databases.insert`, `client.databases.upload_file`, `client.databases.files` | Python SDK only |
 | An artifact's saved queries and file links, from that artifact's scripts | `client.saved_queries.query`, `client.saved_queries.write`, `client.saved_queries.files` | Python SDK only |
@@ -63,8 +56,6 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 An available client method does not mean every credential type can call it. Endpoint permissions, sharing grants, account policy, plan, and model availability are enforced by the backend.
 
 Session execution, voice sessions, session-file uploads, queues, approvals, decisions, personal wiki, and browser endpoints use OAuth or a personal API key. Team keys are supported only by endpoints that explicitly accept them, and a team key acts as the team: a member's user ID sent with it is a label only and authorizes none of that member's access or personal connector accounts.
-
-Requests, notifications, Gumball Pulse and the organization routes take OAuth or a personal API key; scoped keys and team keys are refused. The organization routes also need the matching organization permission, and answer 403 `organization_permission_required` without it.
 
 Voice sessions accept developer OAuth tokens (`gumloop_api.sessions` or `gumloop_api`) and personal API keys (plain with `user_id`, or scoped with `agents.run`); team API keys and sandbox tokens are not supported. Personal browser CRUD explicitly uses personal scope independently of the client-wide team selection. Existing browser listing and cookie import retain their own team-selection options.
 

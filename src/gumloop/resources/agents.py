@@ -18,8 +18,6 @@ from gumloop.resources._wire import id_list
 from gumloop.resources._wire import iso_date
 from gumloop.resources._wire import path_id
 from gumloop.resources._wire import without_none
-from gumloop.resources.pulse import AsyncPulse
-from gumloop.resources.pulse import Pulse
 from gumloop.types import AgentAbilitiesResponse
 from gumloop.types import AgentAbilitiesUpdateRequest
 from gumloop.types import AgentActivityListResponse
@@ -124,7 +122,6 @@ def _knowledge_scope_body(config: KnowledgeSourceScope | Mapping[str, Any] | Non
 class Agents:
     def __init__(self, client: HttpClient) -> None:
         self._client = client
-        self.pulse = Pulse(client)
 
     def list(
         self,
@@ -1074,7 +1071,6 @@ class Models:
 class AsyncAgents:
     def __init__(self, client: AsyncHttpClient) -> None:
         self._client = client
-        self.pulse = AsyncPulse(client)
 
     async def list(
         self,

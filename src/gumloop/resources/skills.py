@@ -14,8 +14,6 @@ from gumloop.resources._wire import confirmation_headers
 from gumloop.resources._wire import id_list
 from gumloop.resources._wire import path_id
 from gumloop.resources._wire import without_none
-from gumloop.resources.skill_sources import AsyncSkillSources
-from gumloop.resources.skill_sources import SkillSources
 from gumloop.types import ArchiveResponse
 from gumloop.types import BulkArchiveResponse
 from gumloop.types import ItemAccessChangeResponse
@@ -23,14 +21,9 @@ from gumloop.types import ItemAccessResponse
 from gumloop.types import SkillDeleteResponse
 from gumloop.types import SkillDetailResponse
 from gumloop.types import SkillDownloadResponse
-from gumloop.types import SkillGeneralAccessResponse
 from gumloop.types import SkillListResponse
 from gumloop.types import SkillMoveResponse
-from gumloop.types import SkillPromoteResponse
-from gumloop.types import SkillRepositoryEditResponse
 from gumloop.types import SkillResponse
-from gumloop.types import SkillShareTargetsResponse
-from gumloop.types import SkillTeamsResponse
 from gumloop.types import SkillUsedByResponse
 from gumloop.types import SkillVersionListResponse
 from gumloop.types import SkillVersionResponse
@@ -47,7 +40,6 @@ def _skill_delete_response(data: Any) -> SkillDeleteResponse:
 class Skills:
     def __init__(self, client: HttpClient) -> None:
         self._client = client
-        self.sources = SkillSources(client)
 
     def list(
         self,
@@ -224,72 +216,10 @@ class Skills:
             )
         )
 
-    def promote(
-        self,
-        skill_id: str,
-        source_id: str,
-        destination_path: str,
-        *,
-        dry_run: bool | None = None,
-        review_id: str | None = None,
-    ) -> SkillPromoteResponse:
-        return SkillPromoteResponse.model_validate(
-            self._client.post(
-                f"skills/{path_id(skill_id)}/promote",
-                json=without_none(
-                    {
-                        "source_id": source_id,
-                        "destination_path": destination_path,
-                        "dry_run": dry_run,
-                        "review_id": review_id,
-                    }
-                ),
-            )
-        )
-
-    def get_general_access(self, skill_id: str) -> SkillGeneralAccessResponse:
-        return SkillGeneralAccessResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/general-access"))
-
-    def update_general_access(
-        self, skill_id: str, access: str, *, role: str | None = None
-    ) -> SkillGeneralAccessResponse:
-        return SkillGeneralAccessResponse.model_validate(
-            self._client.put(
-                f"skills/{path_id(skill_id)}/general-access", json=without_none({"access": access, "role": role})
-            )
-        )
-
-    def list_teams(self, skill_id: str) -> SkillTeamsResponse:
-        return SkillTeamsResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/teams"))
-
-    def set_team(self, skill_id: str, team_id: str, role: str) -> SkillTeamsResponse:
-        return SkillTeamsResponse.model_validate(
-            self._client.put(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}", json={"role": role})
-        )
-
-    def remove_team(self, skill_id: str, team_id: str) -> SkillTeamsResponse:
-        return SkillTeamsResponse.model_validate(
-            self._client.delete(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}")
-        )
-
-    def list_share_targets(self, skill_id: str) -> SkillShareTargetsResponse:
-        return SkillShareTargetsResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/share-targets"))
-
-    def get_repository_edit(self, skill_id: str) -> SkillRepositoryEditResponse:
-        return SkillRepositoryEditResponse.model_validate(
-            self._client.get(f"skills/{path_id(skill_id)}/repository-edit")
-        )
-
-    def get_repository_edit_file(self, skill_id: str, filename: str, *, commit_sha: str) -> bytes:
-        return self._client.get_bytes(
-            f"skills/{path_id(skill_id)}/repository-edit/files/{quote(filename)}", params={"commit_sha": commit_sha}
-        )
-
 
 class AsyncSkills:
     def __init__(self, client: AsyncHttpClient) -> None:
         self._client = client
-        self.sources = AsyncSkillSources(client)
 
     async def list(
         self,
@@ -462,69 +392,4 @@ class AsyncSkills:
                     **without_none({"detach_agents": detach_agents, "dry_run": dry_run}),
                 },
             )
-        )
-
-    async def promote(
-        self,
-        skill_id: str,
-        source_id: str,
-        destination_path: str,
-        *,
-        dry_run: bool | None = None,
-        review_id: str | None = None,
-    ) -> SkillPromoteResponse:
-        return SkillPromoteResponse.model_validate(
-            await self._client.post(
-                f"skills/{path_id(skill_id)}/promote",
-                json=without_none(
-                    {
-                        "source_id": source_id,
-                        "destination_path": destination_path,
-                        "dry_run": dry_run,
-                        "review_id": review_id,
-                    }
-                ),
-            )
-        )
-
-    async def get_general_access(self, skill_id: str) -> SkillGeneralAccessResponse:
-        return SkillGeneralAccessResponse.model_validate(
-            await self._client.get(f"skills/{path_id(skill_id)}/general-access")
-        )
-
-    async def update_general_access(
-        self, skill_id: str, access: str, *, role: str | None = None
-    ) -> SkillGeneralAccessResponse:
-        return SkillGeneralAccessResponse.model_validate(
-            await self._client.put(
-                f"skills/{path_id(skill_id)}/general-access", json=without_none({"access": access, "role": role})
-            )
-        )
-
-    async def list_teams(self, skill_id: str) -> SkillTeamsResponse:
-        return SkillTeamsResponse.model_validate(await self._client.get(f"skills/{path_id(skill_id)}/teams"))
-
-    async def set_team(self, skill_id: str, team_id: str, role: str) -> SkillTeamsResponse:
-        return SkillTeamsResponse.model_validate(
-            await self._client.put(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}", json={"role": role})
-        )
-
-    async def remove_team(self, skill_id: str, team_id: str) -> SkillTeamsResponse:
-        return SkillTeamsResponse.model_validate(
-            await self._client.delete(f"skills/{path_id(skill_id)}/teams/{path_id(team_id)}")
-        )
-
-    async def list_share_targets(self, skill_id: str) -> SkillShareTargetsResponse:
-        return SkillShareTargetsResponse.model_validate(
-            await self._client.get(f"skills/{path_id(skill_id)}/share-targets")
-        )
-
-    async def get_repository_edit(self, skill_id: str) -> SkillRepositoryEditResponse:
-        return SkillRepositoryEditResponse.model_validate(
-            await self._client.get(f"skills/{path_id(skill_id)}/repository-edit")
-        )
-
-    async def get_repository_edit_file(self, skill_id: str, filename: str, *, commit_sha: str) -> bytes:
-        return await self._client.get_bytes(
-            f"skills/{path_id(skill_id)}/repository-edit/files/{quote(filename)}", params={"commit_sha": commit_sha}
         )

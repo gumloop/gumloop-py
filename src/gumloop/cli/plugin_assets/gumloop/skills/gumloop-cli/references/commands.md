@@ -195,31 +195,6 @@ gumloop skills set-access <skill_id>
     [--organization role|none] [--link none|anyone|password] [--link-role role] [--json]
 ```
 
-### Skills synced from GitHub
-
-```bash
-gumloop skills sources list [--json]
-gumloop skills sources repositories [--search q] [--owner o] [--limit n] [--cursor c] [--json]
-gumloop skills sources connect-repository <provider_repository_id> <owner/name> [--json]
-gumloop skills sources branches <repository_id> [--search q] [--limit n] [--cursor c] [--json]
-gumloop skills sources create --repository-id id --branch b --access restricted|organization
-    [--root-path p] [--role viewer|use_only] [--team team_id[:role]]... (--dry-run | --commit-sha sha) [--yes] [--json]
-gumloop skills sources get <source_id> [--write-access] [--json]
-gumloop skills sources skills <source_id> [--search q] [--limit n] [--cursor c] [--json]
-gumloop skills sources usage|teams|share-targets <source_id> [--json]
-gumloop skills sources imports <source_id> [--limit n] [--cursor c] [--json]
-gumloop skills sources import <source_id> <import_id> [--json]
-gumloop skills sources start-import <source_id> [--yes] [--json]
-gumloop skills sources set-general-access <source_id> restricted|organization [--role viewer|use_only] [--yes] [--json]
-gumloop skills sources set-team <source_id> <team_id> viewer|use_only [--yes] [--json]
-gumloop skills sources remove-team <source_id> <team_id> [--yes] [--json]
-gumloop skills sources delete <source_id> --skills keep|remove [--yes] [--json]
-gumloop skills repository-edit <skill_id> [--json]
-gumloop skills repository-file <skill_id> <filename> --commit-sha sha [-o path]
-```
-
-A source is a folder of a GitHub repository whose skills Gumloop keeps in sync. Without the global `--team-id`, `list`, `repositories`, `connect-repository`, `branches` and `create` act on your organization; with it, on that team. To connect one: find the repository with `repositories` (connect it first when its `id` is empty), run `create --dry-run`, then run `create` again with the `--commit-sha` the dry run printed. `start-import` answers at once; read its status with `import`.
-
 ## Artifacts
 
 ```bash
@@ -234,69 +209,6 @@ gumloop artifacts set-access <artifact_id>
 ```
 
 `artifacts set-access --password-stdin` reads the link password from stdin and sets it before the access change. `--link password` only works after a password is stored.
-
-## Requests, notifications and archived items
-
-```bash
-gumloop requests list [--status pending|resolved|all] [--agent-id id] [--limit n] [--cursor c] [--json]
-gumloop requests get <request_id> [--json]
-gumloop requests recipients <type> [--args-json '{...}'] [--json]   # who can answer, before you send
-gumloop requests pending <type> [--args-json '{...}'] [--json]      # what you already sent for that item
-gumloop requests create <type> --args-json '{...}' [--json]
-gumloop requests decide <request_id> accept|reject|dismiss|withdraw [--args-json '{...}'] [--yes] [--json]
-gumloop requests resend <request_id> [--attempt-id uuid] [--json]
-gumloop requests dismiss-all [--yes] [--json]
-gumloop notifications subscriptions [--group impact_report|evaluation_alert|reflection_report] [--limit n] [--cursor c] [--json]
-gumloop notifications destinations agent|organization|evaluation|trigger|source <item_id> [--group reflection_report] [--json]
-gumloop notifications unsubscribe agent|organization|evaluation|trigger|source <item_id> <group> [--json]
-gumloop archived-items list agents|skills|artifacts|sessions|user_databases
-    [--search q] [--location-id id] [--from time] [--before time] [--limit n] [--cursor c] [--json]
-```
-
-A request's `type` is a public name such as `agent_access`, `session_access`, `skill_access` or `agent_tool_approval`. The JSON for `create`, `recipients` and `pending` holds that type's own fields; for an access request that is `target_id`, `requested_role` and, on `create`, `recipient_user_id` from `recipients`. `decide ... accept` asks first, because it gives what the request asks for. An agent's question is answered with `--args-json '{"values":{"question name":"answer"}}'`.
-
-## Organizations
-
-```bash
-gumloop organizations list [--json]
-gumloop organizations agents <organization_id> [--team id]... [--limit n] [--cursor c] [--json]
-gumloop organizations insights <organization_id> <view> [--args-json '{...}'] [--limit n] [--cursor c] [--json]
-gumloop organizations credit-usage <organization_id> [--search q] [--team id]... [--source user|organization]
-    [--budget capped|uncapped] [--group at_limit|other] [--sort credits_desc|credits_asc] [--limit n] [--cursor c] [--json]
-gumloop organizations agent-defaults get|set-up <organization_id> [--json]
-gumloop organizations agent-defaults set-model <organization_id> --args-json '{"presets":{...}}' [--yes] [--json]
-gumloop organizations agent-defaults delete <organization_id> [--yes] [--json]
-gumloop organizations agent-resources list <organization_id> [--json]
-gumloop organizations agent-resources add|update <organization_id> skill|knowledge_source <resource_id> enforced|default
-    [--args-json '{...}'] [--yes] [--json]
-gumloop organizations agent-resources remove <organization_id> skill|knowledge_source <resource_id> [--yes] [--json]
-gumloop organizations agent-registry get|registries <organization_id> [--json]
-gumloop organizations agent-registry set <organization_id> (--platform p --registry-ref ref | --clear) [--yes] [--json]
-gumloop organizations agent-registry revoke-directory-key <organization_id> [--yes] [--json]
-gumloop organizations channel-access <organization_id> slack|teams [--json]
-gumloop organizations provider-tenants list <organization_id> [--json]
-gumloop organizations provider-tenants add-microsoft <organization_id> [--yes] [--json]
-gumloop organizations provider-tenants remove <organization_id> slack|microsoft <tenant_id> [--yes] [--json]
-gumloop organizations skills list <organization_id> [--search q] [--sort-order o] [--limit n] [--cursor c] [--json]
-gumloop organizations skills create <organization_id> <file>... [--yes] [--json]
-gumloop organizations skills usage <organization_id> [--scope all|hosted] [--timezone tz] [--json]
-gumloop organizations skills default-teams <organization_id> [--json]
-gumloop organizations skills set-default-general-access <organization_id> restricted|organization [--role viewer|use_only] [--yes] [--json]
-gumloop organizations skills set-default-team <organization_id> <team_id> viewer|use_only [--yes] [--json]
-gumloop organizations skills remove-default-team <organization_id> <team_id> [--yes] [--json]
-gumloop organizations session-privacy get <organization_id> [--json]
-gumloop organizations session-privacy set <organization_id> current|own_session [--yes] [--json]
-gumloop organizations reports get <organization_id> organization_impact [--json]
-gumloop organizations reports set <organization_id> organization_impact --args-json '{...}' [--json]
-gumloop organizations reports send-test <organization_id> organization_impact [--cadence weekly|monthly] [--json]
-gumloop organizations evaluation-members|evaluation-builder-sessions <organization_id> [--json]
-gumloop organizations evaluation-agents <organization_id> --owner-id id [--json]
-gumloop organizations set-gumball-name <organization_id> [name] [--yes] [--json]
-gumloop organizations archived-items <organization_id> agents|skills|artifacts|sessions|user_databases
-    [--search q] [--owner-id id] [--location-id id] [--from time] [--before time] [--limit n] [--cursor c] [--json]
-```
-
-`insights` reads one view; `gumloop organizations insights --help` lists them. The JSON holds the view's filters: most take `start_date` and `end_date`, lists go in as JSON lists, and views about one agent or skill take `agent_id` or `skill_id`. Every organization command needs the matching organization permission and answers `organization_permission_required` without it. These routes take a sign-in or a personal API key, not a scoped or team key. The defaults themselves are an agent: `agent-defaults get` answers its id, and `agents get` and `agents update` read and change it.
 
 ## Skill sync
 

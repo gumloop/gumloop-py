@@ -6,9 +6,7 @@ from typing import Literal
 import typer
 
 from gumloop import GumloopError
-from gumloop.cli.commands._run import Cursor
 from gumloop.cli.commands._run import JsonOutput
-from gumloop.cli.commands._run import Limit
 from gumloop.cli.commands._run import run_command
 from gumloop.cli.commands._table import show_items
 from gumloop.cli.console import console
@@ -17,9 +15,7 @@ from gumloop.cli.context import CliContext
 from gumloop.cli.errors import exit_with_error
 
 teams_app = typer.Typer(help="Find the teams you can access.", no_args_is_help=True)
-organizations_app = typer.Typer(
-    help="Find your organizations, read their numbers and manage their settings.", no_args_is_help=True
-)
+organizations_app = typer.Typer(help="Find your organizations.", no_args_is_help=True)
 folders_app = typer.Typer(help="Find the folders agents and artifacts are filed in.", no_args_is_help=True)
 
 
@@ -65,28 +61,6 @@ def list_organizations(
         console.print("No organizations found.")
     for organization in response.organizations:
         console.print(f"{organization.id}\t{organization.name or ''}", markup=False, highlight=False)
-
-
-@organizations_app.command("agents", epilog="Example:\n  gumloop organizations agents org_abc --team team_1")
-def list_organization_agents(
-    ctx: typer.Context,
-    organization_id: Annotated[str, typer.Argument(help="Organization id.")],
-    teams: Annotated[list[str] | None, typer.Option("--team", help="Only agents in this team. Repeatable.")] = None,
-    limit: Limit = None,
-    cursor: Cursor = None,
-    json_output: JsonOutput = False,
-) -> None:
-    """List every agent in an organization."""
-    run_command(
-        ctx,
-        lambda client: client.organizations.list_agents(
-            organization_id, team_ids=teams, page_size=limit, cursor=cursor
-        ),
-        json_output,
-        show_items(
-            "id", "name", "status", "owner_email", "updated_at", empty="No agents found.", items=lambda r: r.items
-        ),
-    )
 
 
 @folders_app.command("list", epilog="Example:\n  gumloop folders list --type artifact")

@@ -17,6 +17,16 @@ CREDITS = {"source": "user"}
 CHANNEL = {"type": "slack_bot", "id": "bot_1", "enabled": True}
 TRIGGER = {"trigger": {"id": "trigger_1", "agent_id": "agent_1", "type": "webhook", "enabled": True}}
 SESSION = {"session": {"id": "session_1", "agent_id": "agent_1"}}
+PAGE: dict[str, Any] = {"data": [], "page_size": 20, "next_cursor": None, "has_more": False}
+OPTIONS = {"voice": {}, "image_models": {}}
+REFLECTION_STATS = {"pending": 1, "applied": 2, "problem_returned": 0, "rejected": 3}
+HISTOGRAM = {"starts_at": "2026-12-01", "ends_at": "2026-12-30", "days": []}
+STATS = {
+    "window": {"days": 28, "start_date": "2026-12-02", "end_date": "2026-12-30", "timezone": "UTC"},
+    "completed": 4,
+    "completed_per_week": 1.0,
+    "recurring_triggers": 2,
+}
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
@@ -133,3 +143,43 @@ def test_a_channel_is_set_and_removed_at_the_kind_the_list_answers(asynchronous:
     assert request_json(single.calls[0].request) == {"alias": "help"}
     assert request_json(listed.calls[0].request) == {"is_default": True}
     assert removed_single.call_count == removed_listed.call_count == 1
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize(
+    "operation,path,answer,query",
+    [
+        (
+            lambda c: c.agents.get_setting_options(agent_id="agent_1"),
+            "/agent-setting-options",
+            OPTIONS,
+            {"agent_id": "agent_1"},
+        ),
+        (lambda c: c.agents.get_reflection_stats("agent_1"), "/agents/agent_1/reflections/stats", REFLECTION_STATS, {}),
+        (
+            lambda c: c.sessions.get_histogram("agent_1", days=7, timezone="America/Lima"),
+            "/agents/agent_1/sessions/histogram",
+            HISTOGRAM,
+            {"days": "7", "timezone": "America/Lima"},
+        ),
+        (lambda c: c.sessions.get_stats(team_id="team_1"), "/sessions/stats", STATS, {"team_id": "team_1"}),
+        (
+            lambda c: c.agents.list_slack_bots("agent_1", page_size=5),
+            "/agents/agent_1/slack-bots",
+            PAGE,
+            {"page_size": "5"},
+        ),
+    ],
+    ids=["setting-options", "reflection-stats", "histogram", "session-stats", "slack-bots"],
+)
+@respx.mock
+def test_each_read_sends_the_route_and_its_query(
+    operation: Callable[[Any], Any], path: str, answer: dict, query: dict, asynchronous: bool
+) -> None:
+    route = respx.get(f"{API_BASE}{path}").respond(200, json=answer)
+
+    call_client(operation, asynchronous=asynchronous)
+
+    request = route.calls[0].request
+    assert dict(request.url.params) == query
+    assert not request.content

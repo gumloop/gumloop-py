@@ -55,7 +55,6 @@ If it fails with an authentication error:
 | `gumloop agents triggers run\|share\|unshare\|copies` | Run a trigger now, or share your own |
 | `gumloop agents connections\|env\|registry\|reports\|service-account\|session-visibility\|user-settings` | See and change how an agent is set up |
 | `gumloop agents slack-bots` | Create and install an agent's own Slack bot; connect it with `agents channels set <agent_id> slack_bot <bot_id>` |
-| `gumloop agents pulse` | Gumball's brief, updates and suggested actions |
 | `gumloop agents wiki query\|delete-fact` | Read or delete what an agent has learned |
 | `gumloop models list\|route` | List available models; ask Gumloop Chew which of your models should run a task |
 | `gumloop decisions create` | Ask structured decision questions using model, state, and questions JSON |
@@ -65,12 +64,8 @@ If it fails with an authentication error:
 | `gumloop mcp list\|get\|tools\|call` | Explore connected MCP servers and execute their tools |
 | `gumloop brain search` | Hybrid search across the org's indexed knowledge (Pro+) |
 | `gumloop skills list\|create\|update\|delete\|download\|versions\|deploy\|archive` | Manage agent skill files and their versions |
-| `gumloop skills get\|file\|used-by\|move\|promote\|general-access\|teams` | Read a skill, move it, or change which teams and organization can use it |
-| `gumloop skills sources` / `skills repository-edit\|repository-file` | Connect, import, share and disconnect the GitHub sources skills are synced from |
-| `gumloop folders list`, `gumloop organizations agents` | Find folders, and every agent in an organization |
-| `gumloop organizations insights\|credit-usage\|agent-defaults\|agent-resources\|agent-registry\|skills\|session-privacy\|reports` | Read an organization's numbers and manage its settings |
-| `gumloop requests list\|get\|create\|decide\|resend` | Read, send and answer requests, such as asks for access |
-| `gumloop notifications subscriptions\|unsubscribe`, `gumloop archived-items list` | See the reports sent to you, and what was archived |
+| `gumloop skills get\|file\|used-by\|move` | Read a skill, see who used it, or move it |
+| `gumloop folders list` | Find folders |
 | `gumloop artifacts list\|download` | Fetch files produced by agents |
 | `gumloop sync` | Install the org's managed skills onto this machine |
 | `gumloop update` | Update the CLI itself |

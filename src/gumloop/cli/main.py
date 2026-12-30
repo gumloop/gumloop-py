@@ -19,15 +19,12 @@ from gumloop.cli.commands.browser import browser_app
 from gumloop.cli.commands.chat import chat_app
 from gumloop.cli.commands.decisions import decisions_app
 from gumloop.cli.commands.discovery import folders_app
+from gumloop.cli.commands.discovery import organizations_app
 from gumloop.cli.commands.discovery import teams_app
 from gumloop.cli.commands.evaluations import evaluations_app
 from gumloop.cli.commands.mcp import mcp_app
 from gumloop.cli.commands.models import models_app
-from gumloop.cli.commands.notifications import archived_items_app
-from gumloop.cli.commands.notifications import notifications_app
-from gumloop.cli.commands.organization_admin import organizations_app
 from gumloop.cli.commands.plugin import plugin_app
-from gumloop.cli.commands.requests import requests_app
 from gumloop.cli.commands.sessions import sessions_app
 from gumloop.cli.commands.skills import skills_app
 from gumloop.cli.commands.sync import sync_app
@@ -128,9 +125,6 @@ app.add_typer(wiki_app, name="wiki")
 app.add_typer(folders_app, name="folders")
 app.add_typer(teams_app, name="teams")
 app.add_typer(organizations_app, name="organizations")
-app.add_typer(requests_app, name="requests")
-app.add_typer(notifications_app, name="notifications")
-app.add_typer(archived_items_app, name="archived-items")
 
 
 def _require_supported_platform() -> None:
