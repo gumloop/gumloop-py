@@ -38,7 +38,7 @@ MOVED = "The live agent changed since you pulled, so nothing went live. Pull to 
 SAVED_BY_SOMEONE = (
     "someone saved it after you pulled, so it was refused. Pull to bring their change in, then push again"
 )
-NOT_SENT = "not sent, because the change before it did not go live"
+NOT_SENT = "not sent, because the push stopped before it"
 VERSION_CONFLICTS = frozenset({"agent_version_conflict", "skill_version_conflict"})
 
 
@@ -47,6 +47,17 @@ class PushResult:
     version: int | None
     live: list[str] = field(default_factory=list)
     not_live: dict[str, str] = field(default_factory=dict)
+    unconfirmed: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def is_finished(self) -> bool:
+        return not self.not_live and not self.unconfirmed
+
+    def add_failure(self, labels: list[str], error: Exception) -> None:
+        if isinstance(error, httpx.HTTPError):
+            self.unconfirmed.update(dict.fromkeys(labels, f"no reply arrived ({type(error).__name__})"))
+        else:
+            self.not_live.update(dict.fromkeys(labels, _describe_refusal(error)))
 
 
 @dataclass(frozen=True)
@@ -124,8 +135,6 @@ def _zip_files(files: dict[str, bytes]) -> bytes:
 def _describe_refusal(error: Exception) -> str:
     if isinstance(error, APIStatusError) and error.code in VERSION_CONFLICTS:
         return SAVED_BY_SOMEONE
-    if isinstance(error, httpx.HTTPError):
-        return f"no reply arrived ({type(error).__name__}), so it may or may not be live. Push again to check it"
     return describe_error(error)
 
 
@@ -197,10 +206,8 @@ def _push_items(
             continue
         try:
             update(change)
-        except (GumloopError, ValidationError) as error:
-            result.not_live[change.label] = describe_error(error)
-        except httpx.HTTPError as error:
-            result.not_live[change.label] = f"no reply arrived ({type(error).__name__}), so push again to check it"
+        except (GumloopError, ValidationError, httpx.HTTPError) as error:
+            result.add_failure([change.label], error)
         else:
             known[change.item_id] = apply_changes(change.base, change.changes)
             save()
@@ -216,20 +223,20 @@ def plan_steps(call: Caller, root: Path, state: FolderState, plan: Plan, live: L
 
 
 def _run_steps(steps: list[Step], result: PushResult) -> bool:
-    refused = False
+    stopped = False
     for step in steps:
-        if refused:
+        if stopped:
             result.not_live.update(dict.fromkeys(step.labels, NOT_SENT))
             continue
         try:
             if step.send is not None:
                 step.send()
         except (GumloopError, ValidationError, httpx.HTTPError) as error:
-            refused = True
-            result.not_live.update(dict.fromkeys(step.labels, _describe_refusal(error)))
+            stopped = True
+            result.add_failure(step.labels, error)
         else:
             result.live.extend(step.labels)
-    return not refused
+    return not stopped
 
 
 def push(call: Caller, root: Path, state: FolderState, plan: Plan, steps: list[Step]) -> PushResult:

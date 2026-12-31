@@ -255,8 +255,9 @@ def _print_refresh_problem(problem: str | None) -> None:
 def _print_push(result: PushResult, problem: str | None) -> None:
     _print_list(f"Live, at version {result.version}:", result.live)
     _print_list("NOT live:", [f"{label}: {reason}" for label, reason in result.not_live.items()])
-    if result.not_live:
-        print_line("Fix these, then push again. What is already live is not sent twice.")
+    _print_list("May or may not be live:", [f"{label}: {reason}" for label, reason in result.unconfirmed.items()])
+    if not result.is_finished:
+        print_line("Fix what was refused, then push again to finish. What is already live is not sent twice.")
     _print_refresh_problem(problem)
 
 
@@ -295,5 +296,5 @@ def push_agent(
         print_line("There is nothing to push.")
     else:
         _print_push(result, problem)
-    if result.not_live or problem:
+    if not result.is_finished or problem:
         raise typer.Exit(1)

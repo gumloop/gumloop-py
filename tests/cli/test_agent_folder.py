@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 import respx
 from typer.testing import CliRunner
@@ -139,6 +140,43 @@ def test_a_push_sends_the_skill_version_the_server_reports(folder: Path, server:
 
     assert pushed.exit_code == 0, pushed.output
     assert server.live_skill(OWNED).content["SKILL.md"] == skill.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("failure", "reported"),
+    [
+        ((500, {"error": {"code": "internal_error", "message": "Try later."}}), "NOT live: prompt.md: Try later."),
+        (httpx.ReadTimeout("no reply"), "May or may not be live: prompt.md: no reply arrived"),
+    ],
+    ids=["refused", "no-reply"],
+)
+def test_a_push_that_stops_halfway_says_what_is_live_and_the_next_one_finishes_it(
+    folder: Path,
+    server: FakeGumloop,
+    run: Run,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: tuple[int, Any] | Exception,
+    reported: str,
+) -> None:
+    prompt, skill = folder / "prompt.md", folder / "skills/triage/SKILL.md"
+    prompt.write_text("Mine\n")
+    skill.write_text(f"{skill.read_text()}Mine\n")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(server, "_save_agent", lambda _: failure)
+        stopped = run("push", folder, "--yes")
+
+    output = " ".join(stopped.output.split())
+    assert stopped.exit_code == 1
+    assert "Live, at version 1: skills/triage/SKILL.md" in output
+    assert reported in output
+    assert server.live_skill(OWNED).content["SKILL.md"] == skill.read_bytes()
+
+    finished = run("push", folder, "--yes")
+
+    assert finished.exit_code == 0, finished.output
+    assert server.agent["system_prompt"] == "Mine"
+    assert server.count("PATCH", "/skills/") == 1
 
 
 def test_a_push_saves_the_agent_and_a_new_source_in_one_guarded_write(
