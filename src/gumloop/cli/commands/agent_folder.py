@@ -31,7 +31,6 @@ from gumloop.agent_folder.state import load_state
 from gumloop.agent_folder.state import require_state
 from gumloop.agent_folder.testing import RunResult
 from gumloop.agent_folder.testing import check_tested_files_are_live
-from gumloop.agent_folder.testing import forget_sessions
 from gumloop.agent_folder.testing import list_new_runs
 from gumloop.agent_folder.testing import list_runs
 from gumloop.agent_folder.testing import load_tests
@@ -214,8 +213,6 @@ def test_agent(
                 yes=yes,
                 json_output=json_output,
             )
-        if fresh:
-            forget_sessions(root, state, runs)
         if not json_output:
             print_line(f"Testing {target}.")
         results = run_tests(
@@ -226,6 +223,7 @@ def test_agent(
             runs,
             live=live,
             new_runs=new_runs,
+            fresh=fresh,
             timeout=timeout,
             team_id=cli.effective_team_id,
             report=(lambda _: None) if json_output else _print_result,

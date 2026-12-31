@@ -269,6 +269,7 @@ def run_tests(
     *,
     live: LiveAgent,
     new_runs: list[TestRun],
+    fresh: bool = False,
     timeout: float,
     team_id: str | None = None,
     report: Callable[[RunResult], None] = lambda _: None,
@@ -276,6 +277,8 @@ def run_tests(
 ) -> list[RunResult]:
     if new_runs:
         check_same_version(call, live, outcome="Nothing was started.")
+    if fresh:
+        forget_sessions(root, state, new_runs)
     for run in new_runs:
         _start(call, root, state, run)
     if new_runs:

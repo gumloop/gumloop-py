@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -217,6 +218,19 @@ def test_a_lost_reply_never_starts_a_second_session(folder: Path, server: FakeGu
 
     assert second.exit_code == third.exit_code == 0, second.output + third.output
     assert len(server.sessions) == server.count("POST", "/sessions$") == REMINDER_TEST["runs"]
+
+
+def test_a_fresh_run_that_cannot_start_keeps_the_sessions_it_had(
+    folder: Path, server: FakeGumloop, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert run("test", folder, "--yes").exit_code == 0
+
+    with monkeypatch.context() as broken:
+        broken.setattr("gumloop.agent_folder.testing.load_live", Mock(side_effect=httpx.ReadTimeout("slow")))
+        assert run("test", folder, "--fresh", "--yes").exit_code == 1
+
+    assert run("test", folder).exit_code == 0
+    assert len(server.sessions) == REMINDER_TEST["runs"]
 
 
 def test_an_agent_saved_while_its_tests_start_is_not_scored(
