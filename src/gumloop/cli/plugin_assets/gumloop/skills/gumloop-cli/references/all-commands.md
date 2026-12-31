@@ -140,8 +140,6 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Remove an allowed subagent.
 - `gumloop agents clone <agent_id> [--destination-team-id destination_team_id] [--json]`
   Copy an agent's live version into a new agent.
-- `gumloop agents move <agent_id> [--destination-team-id destination_team_id] [--personal] [--skills skills] [--yes] [--json]`
-  Move an agent to another team or to your personal workspace.
 - `gumloop agents pull [<agent_id>] [<directory>] [--merged] [--force] [--json]`
   Write an agent to a folder you can edit, or refresh that folder.
 - `gumloop agents diff [<directory>] [--json]`
@@ -376,8 +374,6 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Read one file of a skill.
 - `gumloop skills used-by <skill_id> [--json]`
   Show which agents and people used a skill.
-- `gumloop skills move <skill_id> [--destination-team-id destination_team_id] [--personal] [--detach-agents] [--dry-run] [--yes] [--json]`
-  Move a skill to another team or to your personal workspace.
 
 ## artifacts
 

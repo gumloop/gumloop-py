@@ -1216,11 +1216,6 @@ class AgentVersionsResponse(_Model):
     next_cursor: str | None = None
 
 
-class AgentMoveResponse(AgentResponse):
-    deleted_trigger_count: int | None = None
-    unshared_skill_ids: list[str] = Field(default_factory=list)
-
-
 # ---------------------------------------------------------------------------
 # Model types
 # ---------------------------------------------------------------------------
@@ -1783,33 +1778,6 @@ class SkillUsedByResponse(_Model):
     skill_id: str
     people: list[SkillUserUsage] = Field(default_factory=list)
     agents: list[SkillAgentUsage] = Field(default_factory=list)
-
-
-class SkillMoveAgent(_Model):
-    id: str
-    name: str | None = None
-
-
-class SkillMovePreview(_Model):
-    can_move: bool
-    new_name: str
-    agents_to_detach: list[SkillMoveAgent] = Field(default_factory=list)
-    agents_kept: list[SkillMoveAgent] = Field(default_factory=list)
-    hidden_agents_to_detach: int = 0
-    hidden_agents_kept: int = 0
-    agents_you_cannot_edit: int = 0
-    shares_removed: int = 0
-    keeps_organization_access: bool = False
-    connectors_removed: list[str] = Field(default_factory=list)
-
-
-class SkillMoveResponse(_Model):
-    skill_id: str
-    dry_run: bool
-    name: str
-    team_id: str
-    version_id: str | None = None
-    preview: SkillMovePreview | None = None
 
 
 class SkillVersionSummary(_Model):

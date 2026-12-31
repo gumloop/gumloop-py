@@ -36,7 +36,6 @@ gumloop agents update <agent_id> [same flags as create] [--is-active | --inactiv
     [--folder-id id | --no-folder] [--yes]
 gumloop agents delete <agent_id> [--yes] [--json]
 gumloop agents clone <agent_id> [--destination-team-id id] [--json]
-gumloop agents move <agent_id> (--destination-team-id id | --personal) [--skills copy|move|share] [--yes] [--json]
 gumloop agents archive|unarchive <agent_id> [--yes] [--json]
 gumloop agents bulk-archive|bulk-unarchive <agent_id>... [--yes] [--json]
 gumloop agents performance <agent_id> [--from date] [--to date] [--by triggers,models,...]
@@ -66,7 +65,7 @@ gumloop agents triggers invite <agent_id> <trigger_id> <email>... [--note text] 
 gumloop agents triggers withdraw-invite|resend-invite <agent_id> <trigger_id> <invite_id> [--json]
 ```
 
-`agents update` changes the live agent right away, as saving in the app does. To be refused when someone saved the agent since you read it, send the `version` from `agents get --json` in the request JSON. `agents move --skills` says what happens to the agent's skills: `copy` (the default), `move` or `share`. When the move would delete triggers, or other agents could no longer call the agent, the server says so and the command asks again before it moves anything. `--yes` accepts both.
+`agents update` changes the live agent right away, as saving in the app does. To be refused when someone saved the agent since you read it, send the `version` from `agents get --json` in the request JSON.
 
 ### An agent in a folder
 

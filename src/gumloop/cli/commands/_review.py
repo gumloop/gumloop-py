@@ -11,16 +11,6 @@ def _list_names(names: list[str], hidden_count: int) -> str:
     return ", ".join([*names, hidden] if hidden_count else names)
 
 
-def _describe_subagent_access(details: Mapping[str, Any]) -> str:
-    agents = _list_names(details["parent_names"], details["hidden_parent_count"])
-    return f"These agents can call {details['agent_name']} today and can lose that: {agents}."
-
-
-def _describe_deleted_triggers(details: Mapping[str, Any]) -> str:
-    count, names = details["trigger_count"], details["trigger_names"]
-    return f"Moving the agent deletes {count} trigger(s): {_list_names(names, count - len(names))}."
-
-
 def _describe_agent_archive(details: Mapping[str, Any]) -> str:
     return (
         f"Agent {details['agent_name']} has {details['enabled_trigger_count']} active trigger(s) and"
@@ -44,8 +34,6 @@ def _describe_session_archive(details: Mapping[str, Any]) -> str:
 
 
 _DESCRIPTIONS: dict[str, Callable[[Mapping[str, Any]], str]] = {
-    "agent_move_subagent_access": _describe_subagent_access,
-    "agent_move_deletes_triggers": _describe_deleted_triggers,
     "agent_archive_impact": _describe_agent_archive,
     "skill_archive_impact": _describe_skill_archive,
     "task_archive_impact": _describe_session_archive,

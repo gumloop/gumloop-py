@@ -11,7 +11,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Agent configuration, attachments, subagents, abilities, evaluations | `client.agents` | `gumloop agents` |
 | Agent versions: list and read them | `client.agents.list_versions`, `get_version` | `gumloop agents versions`, `export` |
 | Keep an agent in a folder: pull, compare, push, test | Built on the client methods | `gumloop agents pull`, `diff`, `test`, `push` |
-| Copy, move, file and archive agents | `client.agents.clone`, `move`, `update(folder_id=...)`, `archive`, `unarchive`, `bulk_archive`, `bulk_unarchive` | `gumloop agents clone`, `move`, `update --folder-id`, `archive`, `unarchive`, `bulk-archive`, `bulk-unarchive` |
+| Copy, file and archive agents | `client.agents.clone`, `update(folder_id=...)`, `archive`, `unarchive`, `bulk_archive`, `bulk_unarchive` | `gumloop agents clone`, `update --folder-id`, `archive`, `unarchive`, `bulk-archive`, `bulk-unarchive` |
 | Agent performance and tool activity | `client.agents.get_performance`, `list_activity` | `gumloop agents performance`, `activity` |
 | Who can use an agent | `client.agents.get_access`, `update_access` | `gumloop agents access`, `set-access` |
 | Agent credit source and monthly limit | `client.agents.get_credits`, `set_credit_limit`, `remove_credit_limit`, `set_credit_source` | `gumloop agents credits` |
@@ -26,7 +26,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | The values an agent's settings can take | `client.agents.get_setting_options` | `gumloop agents setting-options` |
 | Reflection and session counts | `client.agents.get_reflection_stats`, `client.sessions.get_histogram`, `get_stats` | `gumloop agents reflections stats`, `gumloop sessions histogram`, `stats` |
 | Skill versions and archive | `client.skills` version and archive methods | `gumloop skills versions`, `version`, `archive`, `unarchive` |
-| Skill details, files, use and moves | `client.skills` detail methods | `gumloop skills get`, `file`, `used-by`, `move` |
+| Skill details, files and use | `client.skills` detail methods | `gumloop skills get`, `file`, `used-by` |
 | Session archive and paged messages | `client.sessions` archive methods, `client.sessions.list_messages` | `gumloop sessions archive`, `unarchive`, `messages` |
 | Session subagents, artifacts, evaluation, tags and delete | `client.sessions.list_subagents`, `list_artifacts`, `get_evaluation`, `update_evaluation_tags`, `delete` | `gumloop sessions subagents`, `artifacts`, `evaluation`, `tag`, `delete` |
 | Agent conversations and resumable event streams | `client.sessions` | `gumloop sessions` |
@@ -71,7 +71,7 @@ A pending approval or human-input request is a separate operation from sending t
 
 The SDK gives every new session an ID before it sends the request, so a request that is sent twice never starts a second session. To try again after a lost reply, pass your own `session_id`: the server answers `session_already_exists` if the first try worked, and `sessions.retrieve(session_id)` reads it. The CLI prints the ID to use when a reply is lost.
 
-Some changes need a second yes. The server answers 409 `confirmation_required` and lists what else would change in `error.details["review"]`. Send the same call again with `confirmed_warnings=error.details["review"]["required_acknowledgements"]`. Moving an agent can ask about two things at once: triggers that would be deleted (`agent_move_deletes_triggers`, with `trigger_count` and the `trigger_names` you may see) and agents that could no longer call it (`agent_move_subagent_access`). The CLI shows the warning, asks, and sends it back.
+Some changes need a second yes. The server answers 409 `confirmation_required` and lists what else would change in `error.details["review"]`. Send the same call again with `confirmed_warnings=error.details["review"]["required_acknowledgements"]`. The CLI shows the warning, asks, and sends it back.
 
 Commands that accept `--args-file`, `--args-json`, or `--args -` use the SDK request shape. Choose one JSON source. Explicit flags override corresponding JSON fields. Nested settings and lists follow their endpoint's replacement or merge rules; inspect the current resource before updating them. An agent update's `version` is an optimistic-concurrency check, not a historical version to restore.
 

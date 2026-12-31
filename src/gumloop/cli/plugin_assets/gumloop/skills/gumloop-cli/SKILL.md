@@ -47,7 +47,7 @@ If it fails with an authentication error:
 | --- | --- |
 | `gumloop login` / `logout` | Manage stored credentials |
 | `gumloop agents list\|get\|versions\|export\|create\|update\|delete` | Manage agents and export agent versions. `delete` and `update --inactive` remove the agent: see Gotchas |
-| `gumloop agents clone\|move\|archive\|unarchive` | Copy, move or archive an agent |
+| `gumloop agents clone\|archive\|unarchive` | Copy or archive an agent |
 | `gumloop agents pull\|diff\|push\|test` | Keep an agent in a folder: edit its files, make them live, test them |
 | `gumloop agents performance\|activity\|reflections\|credits` | See how an agent is doing, what it cost, its tool calls and suggested fixes |
 | `gumloop agents access\|set-access\|channels\|create-app-rule` | See and change who and what can reach an agent |
@@ -64,7 +64,7 @@ If it fails with an authentication error:
 | `gumloop mcp list\|get\|tools\|call` | Explore connected MCP servers and execute their tools |
 | `gumloop brain search` | Hybrid search across the org's indexed knowledge (Pro+) |
 | `gumloop skills list\|create\|update\|delete\|download\|versions\|archive` | Manage agent skill files and their versions |
-| `gumloop skills get\|file\|used-by\|move` | Read a skill, see who used it, or move it |
+| `gumloop skills get\|file\|used-by` | Read a skill or see who used it |
 | `gumloop folders list` | Find folders |
 | `gumloop artifacts list\|download` | Fetch files produced by agents |
 | `gumloop sync` | Install the org's managed skills onto this machine |
@@ -124,7 +124,7 @@ Structured output: `--schema-file schema.json`. Stdin input: `--message-stdin -`
 - `gumloop agents delete` and `gumloop agents update --inactive` (or `is_active: false` in request JSON) both **remove** the agent (later `get`/`update` return 404). Neither can be undone from the CLI; only Gumloop support can restore the agent. `--inactive` is not a pause, and `--is-active` cannot bring the agent back. To stop autonomous runs, turn off the agent's triggers instead: `gumloop agents triggers update <agent_id> <trigger_id> --args-json '{"enabled":false}'`, or in the app.
 - Both commands ask a yes/no question in a terminal. With `--json` or without a terminal they are refused unless `--yes` is passed. Pass `--yes` only after the person has confirmed, for that specific agent, that they want it removed. Never add `--yes` on your own to get past the refusal: show the person which agent will be removed and ask first.
 - Every other command that deletes something is refused the same way and follows the same rule for `--yes`: `agents triggers delete`, `agents delete-app-rule`, `artifacts delete`, `brain sources delete`, `brain files delete`, `browser profiles delete`, `evaluations delete`, `sessions queue delete`, `skills delete` and, when this computer is linked, `browser proxy unlink`.
-- Commands that make something live, share it or move it follow the same rule for `--yes`: `agents move`, `agents set-access`, `agents reflections approve`, `agents triggers invite`, `agents test`, `agents push`, the `agents channels` commands that change a channel, and every other command listed with `[--yes]` in all-commands.md. `--yes` also accepts a server warning about what else changes, and prints it to stderr. `agents move --yes` therefore also accepts deleting the agent's triggers and other agents losing it: read `agents triggers list` and tell the person before you pass it. Archive commands ask only when the server warns; with `--json` and no `--yes` they exit 1 with code `confirmation_required` and the warning in `details.review`.
+- Commands that make something live or share it follow the same rule for `--yes`: `agents set-access`, `agents reflections approve`, `agents triggers invite`, `agents test`, `agents push`, the `agents channels` commands that change a channel, and every other command listed with `[--yes]` in all-commands.md. `--yes` also accepts a server warning about what else changes, and prints it to stderr. Archive commands ask only when the server warns; with `--json` and no `--yes` they exit 1 with code `confirmation_required` and the warning in `details.review`.
 - `agents update`, `skills update` and `agents push` change what is live right away, for everyone. To try a change first, copy the agent with `agents clone` and test the copy. The CLI has no undo: `agents export <agent_id> <version_id>` shows the settings an agent had, and you save them again. `sessions create --version-id` runs one session on an earlier version.
 - When `sessions create` loses the reply, it prints a session ID. Check that session before trying again, and pass the same `--session-id` if you do.
 - `agents performance` lists parts you may not see under `hidden`. Say they are hidden, never that there are none.

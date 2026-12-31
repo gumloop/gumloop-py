@@ -16,8 +16,6 @@ from tests.sdk.helpers import API_BASE
 from tests.sdk.helpers import OAUTH_BASE
 
 AGENT_URL = f"{API_BASE}/agents/agent_1"
-MOVE = ["agents", "move", "agent_1", "--personal"]
-WARNING_CODES = ["agent_move_subagent_access", "agent_move_deletes_triggers"]
 
 
 def _refuse(action: str, issues: list[dict[str, Any]]) -> dict[str, Any]:
@@ -27,21 +25,6 @@ def _refuse(action: str, issues: list[dict[str, Any]]) -> dict[str, Any]:
     return {"error": {"code": "confirmation_required", "message": message, "details": {"review": review}}}
 
 
-MOVE_WARNING = _refuse(
-    "move",
-    [
-        {
-            "code": "agent_move_subagent_access",
-            "item_id": "agent_1",
-            "details": {"agent_name": "Bot", "parent_names": ["Nova"], "hidden_parent_count": 2},
-        },
-        {
-            "code": "agent_move_deletes_triggers",
-            "item_id": "agent_1",
-            "details": {"trigger_count": 3, "trigger_names": ["Daily digest", "New lead"]},
-        },
-    ],
-)
 ARCHIVE_WARNING = _refuse(
     "archive",
     [
@@ -58,32 +41,28 @@ ARCHIVE_WARNING = _refuse(
         }
     ],
 )
-MOVED = {"agent": {"id": "agent_1", "name": "Bot"}, "deleted_trigger_count": 3}
 
 
 def _text(output: str) -> str:
     return " ".join(output.split())
 
 
-def test_server_warnings_are_shown_then_confirmed_with_their_codes(
+def test_a_server_warning_is_shown_then_confirmed_with_its_code(
     cli_runner: CliRunner, respx_mock: respx.MockRouter
 ) -> None:
     save_credentials(Credentials(api_key="key"))
-    route = respx_mock.post(f"{AGENT_URL}/move").mock(
-        side_effect=[httpx.Response(409, json=MOVE_WARNING), httpx.Response(200, json=MOVED)]
+    route = respx_mock.post(f"{AGENT_URL}/archive").mock(
+        side_effect=[httpx.Response(409, json=ARCHIVE_WARNING), httpx.Response(200, json={"changed": True})]
     )
 
-    result = cli_runner.invoke(app, [*MOVE, "--yes", "--json"])
+    result = cli_runner.invoke(app, ["agents", "archive", "agent_1", "--yes", "--json"])
 
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["deleted_trigger_count"] == 3
-    assert "These agents can call Bot today and can lose that: Nova, 2 more you cannot see." in _text(result.stderr)
-    assert "Moving the agent deletes 3 trigger(s): Daily digest, New lead, 1 more you cannot see." in _text(
-        result.stderr
-    )
+    assert json.loads(result.stdout)["changed"] is True
+    assert "Agent Bot has 1 active trigger(s)" in _text(result.stderr)
     assert [call.request.headers.get("Gumloop-Confirmed-Warnings") for call in route.calls] == [
         None,
-        ",".join(WARNING_CODES),
+        "agent_archive_impact",
     ]
 
 
@@ -105,7 +84,6 @@ def test_answering_no_to_a_server_warning_changes_nothing(
 @pytest.mark.parametrize(
     "command",
     [
-        MOVE,
         ["agents", "set-access", "agent_1", "--share", "ada@example.com:editor"],
         ["agents", "reflections", "approve", "agent_1", "reflection_1"],
         ["agents", "channels", "set", "agent_1", "hosting"],

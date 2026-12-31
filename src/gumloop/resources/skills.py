@@ -13,7 +13,6 @@ from gumloop.resources._item_access import item_access_body
 from gumloop.resources._wire import confirmation_headers
 from gumloop.resources._wire import id_list
 from gumloop.resources._wire import path_id
-from gumloop.resources._wire import without_none
 from gumloop.types import ArchiveResponse
 from gumloop.types import BulkArchiveResponse
 from gumloop.types import ItemAccessChangeResponse
@@ -22,7 +21,6 @@ from gumloop.types import SkillDeleteResponse
 from gumloop.types import SkillDetailResponse
 from gumloop.types import SkillDownloadResponse
 from gumloop.types import SkillListResponse
-from gumloop.types import SkillMoveResponse
 from gumloop.types import SkillResponse
 from gumloop.types import SkillUsedByResponse
 from gumloop.types import SkillVersionListResponse
@@ -193,24 +191,6 @@ class Skills:
     def get_used_by(self, skill_id: str) -> SkillUsedByResponse:
         return SkillUsedByResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/used-by"))
 
-    def move(
-        self,
-        skill_id: str,
-        destination_team_id: str | None,
-        *,
-        detach_agents: bool | None = None,
-        dry_run: bool | None = None,
-    ) -> SkillMoveResponse:
-        return SkillMoveResponse.model_validate(
-            self._client.post(
-                f"skills/{path_id(skill_id)}/move",
-                json={
-                    "destination_team_id": destination_team_id,
-                    **without_none({"detach_agents": detach_agents, "dry_run": dry_run}),
-                },
-            )
-        )
-
 
 class AsyncSkills:
     def __init__(self, client: AsyncHttpClient) -> None:
@@ -365,21 +345,3 @@ class AsyncSkills:
 
     async def get_used_by(self, skill_id: str) -> SkillUsedByResponse:
         return SkillUsedByResponse.model_validate(await self._client.get(f"skills/{path_id(skill_id)}/used-by"))
-
-    async def move(
-        self,
-        skill_id: str,
-        destination_team_id: str | None,
-        *,
-        detach_agents: bool | None = None,
-        dry_run: bool | None = None,
-    ) -> SkillMoveResponse:
-        return SkillMoveResponse.model_validate(
-            await self._client.post(
-                f"skills/{path_id(skill_id)}/move",
-                json={
-                    "destination_team_id": destination_team_id,
-                    **without_none({"detach_agents": detach_agents, "dry_run": dry_run}),
-                },
-            )
-        )

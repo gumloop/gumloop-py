@@ -83,7 +83,7 @@ gumloop agents update agent_abc --inactive --yes
 
 Every other command that deletes something asks the same way and takes the same `--yes`: `agents triggers delete`, `agents delete-app-rule`, `artifacts delete`, `brain sources delete`, `brain files delete`, `browser profiles delete`, `evaluations delete`, `sessions queue delete`, `skills delete` and, when this computer is linked, `browser proxy unlink`. Scripts that call them need `--yes` from version 0.5.16 on too. `brain sync --prune` does not ask: passing `--prune` is the confirmation.
 
-Commands that make something live, share it or move it ask the same way: `agents move`, `agents set-access`, `agents reflections approve`, `agents triggers invite`, `agents test`, `agents push`, the `agents channels` commands that change a channel, and the other commands whose `--help` shows `--yes`. When the server warns that a change affects something else, such as triggers a move would delete, the command shows the warning and asks before it sends the change. `--yes` accepts that warning too and prints it to stderr.
+Commands that make something live or share it ask the same way: `agents set-access`, `agents reflections approve`, `agents triggers invite`, `agents test`, `agents push`, the `agents channels` commands that change a channel, and the other commands whose `--help` shows `--yes`. When the server warns that a change affects something else, such as agents that use a skill you archive, the command shows the warning and asks before it sends the change. `--yes` accepts that warning too and prints it to stderr.
 
 ### Work on an agent from outside the app
 

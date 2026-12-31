@@ -49,14 +49,6 @@ STATS = {
             TRIGGER,
             {"enabled": False},
         ),
-        (lambda c: c.agents.move("agent_1", None), "POST", "/move", AGENT, {"destination_team_id": None}),
-        (
-            lambda c: c.agents.move("agent_1", "team_1", skills="share"),
-            "POST",
-            "/move",
-            AGENT,
-            {"destination_team_id": "team_1", "skills": "share"},
-        ),
         (
             lambda c: c.agents.set_credit_limit("agent_1", None),
             "PUT",
@@ -70,8 +62,6 @@ STATS = {
         "omit-others",
         "clear-trigger-model",
         "omit-trigger-model",
-        "move-personal",
-        "move-with-skills",
         "null-limit",
     ],
 )
@@ -89,18 +79,17 @@ def test_null_clears_and_left_out_changes_nothing(
 @pytest.mark.parametrize("asynchronous", [False, True])
 @respx.mock
 def test_confirmed_warnings_travel_in_the_header_only_when_given(asynchronous: bool) -> None:
-    route = respx.post(f"{AGENT_URL}/move").respond(200, json=AGENT)
+    route = respx.post(f"{AGENT_URL}/archive").respond(200, json={"changed": True})
 
-    call_client(lambda c: c.agents.move("agent_1", "team_1"), asynchronous=asynchronous)
+    call_client(lambda c: c.agents.archive("agent_1"), asynchronous=asynchronous)
     call_client(
-        lambda c: c.agents.move("agent_1", "team_1", confirmed_warnings=["first", "second"]),
+        lambda c: c.agents.archive("agent_1", confirmed_warnings=["first", "second"]),
         asynchronous=asynchronous,
     )
 
     plain, confirmed = (call.request for call in route.calls)
     assert "Gumloop-Confirmed-Warnings" not in plain.headers
     assert confirmed.headers["Gumloop-Confirmed-Warnings"] == "first,second"
-    assert request_json(plain) == request_json(confirmed) == {"destination_team_id": "team_1"}
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])

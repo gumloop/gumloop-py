@@ -44,7 +44,6 @@ from gumloop.types import AgentListResponse
 from gumloop.types import AgentMcpServerDetachResponse
 from gumloop.types import AgentMcpServerResponse
 from gumloop.types import AgentMcpServersResponse
-from gumloop.types import AgentMoveResponse
 from gumloop.types import AgentOwnershipClaimResponse
 from gumloop.types import AgentPerformance
 from gumloop.types import AgentReflection
@@ -450,22 +449,6 @@ class Agents:
     def clone(self, agent_id: str, *, destination_team_id: str | None = None) -> AgentResponse:
         return AgentResponse.model_validate(
             self._client.post(f"agents/{path_id(agent_id)}/clone", json={"destination_team_id": destination_team_id})
-        )
-
-    def move(
-        self,
-        agent_id: str,
-        destination_team_id: str | None,
-        *,
-        skills: Literal["copy", "move", "share"] | None = None,
-        confirmed_warnings: str | Sequence[str] | None = None,
-    ) -> AgentMoveResponse:
-        return AgentMoveResponse.model_validate(
-            self._client.post(
-                f"agents/{path_id(agent_id)}/move",
-                json={"destination_team_id": destination_team_id, **without_none({"skills": skills})},
-                extra_headers=confirmation_headers(confirmed_warnings),
-            )
         )
 
     def archive(self, agent_id: str, *, confirmed_warnings: str | Sequence[str] | None = None) -> ArchiveResponse:
@@ -1365,22 +1348,6 @@ class AsyncAgents:
         return AgentResponse.model_validate(
             await self._client.post(
                 f"agents/{path_id(agent_id)}/clone", json={"destination_team_id": destination_team_id}
-            )
-        )
-
-    async def move(
-        self,
-        agent_id: str,
-        destination_team_id: str | None,
-        *,
-        skills: Literal["copy", "move", "share"] | None = None,
-        confirmed_warnings: str | Sequence[str] | None = None,
-    ) -> AgentMoveResponse:
-        return AgentMoveResponse.model_validate(
-            await self._client.post(
-                f"agents/{path_id(agent_id)}/move",
-                json={"destination_team_id": destination_team_id, **without_none({"skills": skills})},
-                extra_headers=confirmation_headers(confirmed_warnings),
             )
         )
 
