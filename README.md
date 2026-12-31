@@ -83,13 +83,12 @@ gumloop agents update agent_abc --inactive --yes
 
 Every other command that deletes something asks the same way and takes the same `--yes`: `agents triggers delete`, `agents delete-app-rule`, `artifacts delete`, `brain sources delete`, `brain files delete`, `browser profiles delete`, `evaluations delete`, `sessions queue delete`, `skills delete` and, when this computer is linked, `browser proxy unlink`. Scripts that call them need `--yes` from version 0.5.16 on too. `brain sync --prune` does not ask: passing `--prune` is the confirmation.
 
-Commands that make something live, share it or move it ask the same way: `agents deploy`, `agents move`, `agents set-access`, `agents reflections approve`, `agents triggers invite`, `skills deploy`, `agents test`, `agents push`, `agents restore`, the `agents channels` commands that change a channel, and the other commands whose `--help` shows `--yes`. When the server warns that a change affects something else, such as other agents that use the same skill, the command shows the warning and asks before it sends the change. `--yes` accepts that warning too and prints it to stderr.
+Commands that make something live, share it or move it ask the same way: `agents move`, `agents set-access`, `agents reflections approve`, `agents triggers invite`, `agents test`, `agents push`, the `agents channels` commands that change a channel, and the other commands whose `--help` shows `--yes`. When the server warns that a change affects something else, such as other agents that could no longer call the agent you move, the command shows the warning and asks before it sends the change. `--yes` accepts that warning too and prints it to stderr.
 
 ### Work on an agent from outside the app
 
 ```bash
 gumloop agents update agent_abc --system-prompt-file prompt.md       # live right away, as in the app
-gumloop agents deploy agent_abc VERSION_ID                           # go back to an earlier version
 gumloop sessions create agent_abc --version-id VERSION_ID --input 'Try this' --stream
 gumloop agents performance agent_abc --from 2026-12-01 --to 2026-12-29 --by triggers,models
 gumloop sessions list agent_abc --sort credits_desc                  # what each session cost
@@ -104,7 +103,6 @@ gumloop sessions archive session_abc
 ```python
 before = client.agents.retrieve("agent_abc").agent.version
 client.agents.update("agent_abc", system_prompt="Be brief.", version=before)  # live right away
-client.agents.deploy_version("agent_abc", "VERSION_ID")  # go back to an earlier version
 
 report = client.agents.get_performance("agent_abc", start_date="2026-12-01", end_date="2026-12-29", by=["triggers"])
 print(report.totals.credits, report.by.get("triggers"), report.hidden)
@@ -117,7 +115,6 @@ gumloop agents pull agent_abc ekko      # prompt.md, agent.json, triggers.json, 
 gumloop agents diff ekko
 gumloop agents push ekko                # saves the files to the live agent right away
 gumloop agents test ekko                # runs tests.json on the live agent
-gumloop agents restore VERSION_ID ekko  # goes back, with the text its skills had then
 ```
 
 ```json
@@ -137,8 +134,6 @@ gumloop agents restore VERSION_ID ekko  # goes back, with the text its skills ha
 ```
 
 `push` is a normal save, live right away, as in the app. It is refused if someone saved the agent or a changed skill since you pulled. Tests run on the live agent, so `test` is refused until the folder is pushed. Test sessions are real: they use credits, and a message the agent sends is sent. To try a change before it is live, copy the agent with `gumloop agents clone` and work on the copy. Anything missing from the folder stays live and is reported. Accounts and secrets are never written to the folder.
-
-A version records the text its skills had when it was saved. `restore` makes that version live again and brings that text back, where the version recorded it. Bringing a skill back changes it for every agent that uses it, so the server's warnings are shown first. A skill that cannot be changed (not yours to edit, synced from GitHub, deleted or archived) is left as it is and named with the reason.
 
 In `agents.update`, leaving out `folder_id` keeps the folder and `folder_id=None` moves the agent out of it. In `agents.update_trigger`, `model_name=None` and `reasoning_effort=None` go back to the agent's own.
 

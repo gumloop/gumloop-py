@@ -26,9 +26,6 @@ from gumloop.agent_folder.pull import pull
 from gumloop.agent_folder.push import PushResult
 from gumloop.agent_folder.push import plan_steps
 from gumloop.agent_folder.push import push
-from gumloop.agent_folder.restore import RestoreResult
-from gumloop.agent_folder.restore import check_restore
-from gumloop.agent_folder.restore import restore
 from gumloop.agent_folder.state import FolderState
 from gumloop.agent_folder.state import load_state
 from gumloop.agent_folder.state import require_state
@@ -40,7 +37,6 @@ from gumloop.agent_folder.testing import list_runs
 from gumloop.agent_folder.testing import load_tests
 from gumloop.agent_folder.testing import run_tests
 from gumloop.cli.commands._confirmation import Yes
-from gumloop.cli.commands._confirmation import call_with_review
 from gumloop.cli.commands._confirmation import confirm_or_exit
 from gumloop.cli.commands._run import JsonOutput
 from gumloop.cli.commands._table import format_number
@@ -300,55 +296,4 @@ def push_agent(
     else:
         _print_push(result, problem)
     if result.not_live or problem:
-        raise typer.Exit(1)
-
-
-def _print_restore(result: RestoreResult) -> None:
-    print_line(f"Version {result.version_id} is live again, as version {result.version}.")
-    _print_list("Skills whose earlier text came back, for every agent that uses them:", result.skills)
-    _print_list("Skills left as they are:", result.left)
-    _print_list("Tools that came back without their account. Connect them again:", result.disconnected_tools)
-
-
-@agent_folder_app.command("restore", epilog="Example:\n  gumloop agents restore version_123 ekko")
-def restore_agent(
-    ctx: typer.Context,
-    version_id: Annotated[str, typer.Argument(help="Earlier version, from `gumloop agents versions`.")],
-    directory: Folder = Path(),
-    force: Annotated[bool, typer.Option("--force", help="Drop changes in the folder that are not live.")] = False,
-    yes: Yes = False,
-    json_output: JsonOutput = False,
-) -> None:
-    """Make an earlier version live again, with the text its skills had then. Triggers and rules stay as they are."""
-    root = directory.absolute()
-    call = ctx.obj.call_with_refresh
-    with _open_folder(root, json_output):
-        state, live, plan = _load_plan(call, root)
-        check_restore(plan, force=force)
-        question = f"Make version {version_id} live?"
-        confirm_or_exit(
-            warning=(
-                f"This makes version {version_id} of {live.source.name} live for everyone who uses it. Where that"
-                " version recorded the text of its skills, the text comes back too, for every agent that uses them."
-            ),
-            question=question,
-            yes=yes,
-            json_output=json_output,
-        )
-        result = restore(
-            state,
-            version_id,
-            review=lambda deploy: call_with_review(
-                ctx.obj, deploy, question=question, yes=yes, json_output=json_output
-            ),
-        )
-        pulled, problem = _refresh(lambda: pull(call, root, state.agent_id, force=True))
-    if json_output:
-        print_json({**asdict(result), "folder": pulled and asdict(pulled), "refresh_problem": problem})
-    else:
-        _print_restore(result)
-        if pulled:
-            _print_pull(root, pulled)
-        _print_refresh_problem(problem)
-    if problem:
         raise typer.Exit(1)

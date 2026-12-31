@@ -35,7 +35,6 @@ gumloop agents create --name NAME --model MODEL [--description d]
 gumloop agents update <agent_id> [same flags as create] [--is-active | --inactive] [--incognito | --no-incognito]
     [--folder-id id | --no-folder] [--yes]
 gumloop agents delete <agent_id> [--yes] [--json]
-gumloop agents deploy <agent_id> <version_id> [--version n] [--yes] [--json]    # go back to an earlier version
 gumloop agents clone <agent_id> [--destination-team-id id] [--json]
 gumloop agents move <agent_id> (--destination-team-id id | --personal) [--skills copy|move|share] [--yes] [--json]
 gumloop agents archive|unarchive <agent_id> [--yes] [--json]
@@ -67,7 +66,7 @@ gumloop agents triggers invite <agent_id> <trigger_id> <email>... [--note text] 
 gumloop agents triggers withdraw-invite|resend-invite <agent_id> <trigger_id> <invite_id> [--json]
 ```
 
-`agents update` changes the live agent right away, as saving in the app does. `agents deploy` goes back to an earlier version, and brings back the text each skill had when that version was saved, where the version recorded it. That changes the skill for every agent that uses it, so the server warns first. `--version` on `update` and `deploy` is the agent's version you last read, from `agents get --json`; the call is refused if the agent changed since. `agents move --skills` says what happens to the agent's skills: `copy` (the default), `move` or `share`.
+`agents update` changes the live agent right away, as saving in the app does. To be refused when someone saved the agent since you read it, send the `version` from `agents get --json` in the request JSON. `agents move --skills` says what happens to the agent's skills: `copy` (the default), `move` or `share`.
 
 ### An agent in a folder
 
@@ -76,14 +75,12 @@ gumloop agents pull [agent_id] [folder] [--merged | --force] [--json]
 gumloop agents diff [folder] [--json]
 gumloop agents test [folder] [--timeout seconds] [--fresh] [--yes] [--json]
 gumloop agents push [folder] [--yes] [--json]
-gumloop agents restore <version_id> [folder] [--force] [--yes] [--json]
 ```
 
 - `pull` writes `prompt.md`, `agent.json`, `triggers.json`, `rules.json`, `tests.json` and `skills/<name>/`. Run it again in the folder to refresh it. If a file changed both here and live, nothing is written and the live copy goes to `.gumloop/live`: merge it into your file and pull with `--merged`, or drop your changes with `--force`.
 - Accounts, secrets and webhook addresses are never written to the folder. When a tool uses a chosen account, the `tools` list cannot be pushed from the folder; use `agents attach-mcp-server`.
 - `push` saves the folder to the live agent right away: changed skills first, then the prompt, settings and new knowledge sources in one save, then triggers and rules. It is refused if someone saved the agent or a changed skill since the pull, and then nothing of that part is written. If a later part is refused, it stops and lists what is live and what is not; fix it and push again. A trigger, rule or file missing from the folder is reported and stays live. New triggers, rules and skills are reported, not created. A skill you may not edit is reported and left out.
 - `test` runs `tests.json` on the live agent, in real sessions that use credits and can send real messages. There is nothing else to run on, so it is refused while the folder has changes that are not pushed, or is behind the live agent. To try a change before it is live, copy the agent with `agents clone` and work on the copy. If a reply is lost, run it again: it reads the session it started and never starts a second one. `--fresh` starts new ones. It exits 1 unless every run passes.
-- `restore` is `agents deploy` for the folder: it makes an earlier version live again, with the text its skills had then where the version recorded it, and refreshes the folder. Bringing a skill's text back changes it for every agent that uses it; the server's warnings are shown first, and a skill it cannot change is left as it is and named with the reason. Triggers and rules stay as they are.
 
 `agents performance` splits with `--by`: `triggers`, `models`, `members`, `sources`, `slack_channels`, `use_cases`, `outcomes`, `connectors`, `skills`, `knowledge_sources`, `subagents`, `artifacts`, `changes`. Dates are UTC days and default to the last 30. Parts you may not see are listed under `hidden`.
 
@@ -184,7 +181,6 @@ gumloop skills update <skill_id> <file>... [--version n] [--json]    # full repl
 gumloop skills delete <skill_id> [--yes] [--json]          # refused with --json or without a terminal unless --yes
 gumloop skills versions <skill_id> [--limit n] [--cursor c] [--json]
 gumloop skills version <skill_id> <version_id> [--json]
-gumloop skills deploy <skill_id> <version_id> [--yes] [--json]    # go back to an earlier version
 gumloop skills archive|unarchive <skill_id> [--yes] [--json]
 gumloop skills bulk-archive|bulk-unarchive <skill_id>... [--yes] [--json]
 gumloop skills download <skill_id> [-o path|-] [--version-id v] [--json]

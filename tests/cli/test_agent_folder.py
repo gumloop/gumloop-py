@@ -14,7 +14,6 @@ from gumloop.cli.credentials import Credentials
 from gumloop.cli.credentials import save_credentials
 from gumloop.cli.main import app
 from tests.cli.agent_folder_fake import FILES_BASE
-from tests.cli.agent_folder_fake import OTHER_AGENT
 from tests.cli.agent_folder_fake import OWNED
 from tests.cli.agent_folder_fake import SECRET
 from tests.cli.agent_folder_fake import FakeGumloop
@@ -56,11 +55,9 @@ def folder(tmp_path: Path, server: FakeGumloop, run: Run) -> Path:
     return root
 
 
-def test_an_agent_can_be_changed_pushed_tested_and_taken_back_from_a_folder(
-    folder: Path, server: FakeGumloop, run: Run
-) -> None:
+def test_an_agent_can_be_changed_pushed_and_tested_from_a_folder(folder: Path, server: FakeGumloop, run: Run) -> None:
     prompt, skill = folder / "prompt.md", folder / "skills/triage/SKILL.md"
-    before = (server.agent["system_prompt"], server.live_skill(OWNED).content)
+    before = server.live_skill(OWNED).content
     prompt.write_text("Always use the built-in reminder.\n")
     skill.write_text(skill.read_text().replace("Sort mail", "Sort all mail"))
 
@@ -70,20 +67,11 @@ def test_an_agent_can_be_changed_pushed_tested_and_taken_back_from_a_folder(
     pushed = run("push", folder, "--yes")
     assert pushed.exit_code == 0, pushed.output
     after = (server.agent["system_prompt"], server.live_skill(OWNED).content)
-    assert after == ("Always use the built-in reminder.", {**before[1], "SKILL.md": skill.read_bytes()})
+    assert after == ("Always use the built-in reminder.", {**before, "SKILL.md": skill.read_bytes()})
 
     tested = run("test", folder, "--yes")
     assert tested.exit_code == 0, tested.output
     assert {session["messages"][-1]["content"] for session in server.sessions.values()} == {after[0]}
-
-    restored = run("restore", "version_1", folder, "--yes")
-    assert restored.exit_code == 0, restored.output
-    assert OTHER_AGENT in restored.output
-    assert (server.agent["system_prompt"], server.live_skill(OWNED).content) == before
-    assert (prompt.read_text(), skill.read_bytes()) == (f"{before[0]}\n", before[1]["SKILL.md"])
-
-    assert run("restore", "version_2", folder, "--yes").exit_code == 0
-    assert (server.agent["system_prompt"], server.live_skill(OWNED).content) == after
 
 
 @pytest.mark.parametrize(

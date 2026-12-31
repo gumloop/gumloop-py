@@ -85,7 +85,6 @@ from gumloop.types import AgentTriggerUpdateRequest
 from gumloop.types import AgentTriggerWebhookUrlResponse
 from gumloop.types import AgentUpdateRequest
 from gumloop.types import AgentUserSettingsResponse
-from gumloop.types import AgentVersionDeployResponse
 from gumloop.types import AgentVersionResponse
 from gumloop.types import AgentVersionsResponse
 from gumloop.types import AgentWikiFactDeleteResponse
@@ -446,22 +445,6 @@ class Agents:
     def get_evaluation(self, agent_id: str, evaluation_id: str) -> EvaluationResultResponse:
         return EvaluationResultResponse.model_validate(
             self._client.get(f"agents/{agent_id}/evaluations/{evaluation_id}")
-        )
-
-    def deploy_version(
-        self,
-        agent_id: str,
-        version_id: str,
-        *,
-        version: int | None = None,
-        confirmed_warnings: str | Sequence[str] | None = None,
-    ) -> AgentVersionDeployResponse:
-        return AgentVersionDeployResponse.model_validate(
-            self._client.post(
-                f"agents/{path_id(agent_id)}/versions/{path_id(version_id)}/deploy",
-                json=without_none({"version": version}),
-                extra_headers=confirmation_headers(confirmed_warnings),
-            )
         )
 
     def clone(self, agent_id: str, *, destination_team_id: str | None = None) -> AgentResponse:
@@ -1377,22 +1360,6 @@ class AsyncAgents:
     async def get_evaluation(self, agent_id: str, evaluation_id: str) -> EvaluationResultResponse:
         data = await self._client.get(f"agents/{agent_id}/evaluations/{evaluation_id}")
         return EvaluationResultResponse.model_validate(data)
-
-    async def deploy_version(
-        self,
-        agent_id: str,
-        version_id: str,
-        *,
-        version: int | None = None,
-        confirmed_warnings: str | Sequence[str] | None = None,
-    ) -> AgentVersionDeployResponse:
-        return AgentVersionDeployResponse.model_validate(
-            await self._client.post(
-                f"agents/{path_id(agent_id)}/versions/{path_id(version_id)}/deploy",
-                json=without_none({"version": version}),
-                extra_headers=confirmation_headers(confirmed_warnings),
-            )
-        )
 
     async def clone(self, agent_id: str, *, destination_team_id: str | None = None) -> AgentResponse:
         return AgentResponse.model_validate(

@@ -138,8 +138,6 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Allow delegation to an existing agent in the same workspace.
 - `gumloop agents subagents detach <agent_id> <subagent_id> [--json]`
   Remove an allowed subagent.
-- `gumloop agents deploy <agent_id> <version_id> [--version version] [--yes] [--json]`
-  Go back to an earlier version, with the text its skills had then where the version recorded it.
 - `gumloop agents clone <agent_id> [--destination-team-id destination_team_id] [--json]`
   Copy an agent's live version into a new agent.
 - `gumloop agents move <agent_id> [--destination-team-id destination_team_id] [--personal] [--skills skills] [--yes] [--json]`
@@ -152,8 +150,6 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Run tests.json on the live agent. Refused while the folder has changes that are not pushed.
 - `gumloop agents push [<directory>] [--yes] [--json]`
   Save the folder to the live agent. Refused if someone saved the agent or a skill since you pulled.
-- `gumloop agents restore <version_id> [<directory>] [--force] [--yes] [--json]`
-  Make an earlier version live again, with the text its skills had then. Triggers and rules stay as they are.
 - `gumloop agents performance <agent_id> [--from start] [--to end] [--by by]... [--interval interval] [--json]`
   Show tasks, people and credits over a period. Defaults to the last 30 days.
 - `gumloop agents activity <agent_id> [--server server_id] [--tool tool_name] [--from start] [--to end] [--limit limit] [--cursor cursor] [--json]`
@@ -366,8 +362,6 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   List a skill's versions.
 - `gumloop skills version <skill_id> <version_id> [--json]`
   Show one version of a skill and which files changed.
-- `gumloop skills deploy <skill_id> <version_id> [--yes] [--json]`
-  Go back to an earlier version of a skill.
 - `gumloop skills archive <item_id> [--yes] [--json]`
   Archive one skill. Undo it with unarchive.
 - `gumloop skills unarchive <item_id> [--yes] [--json]`

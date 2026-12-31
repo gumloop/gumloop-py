@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 import pytest
@@ -15,90 +16,74 @@ from tests.sdk.helpers import API_BASE
 from tests.sdk.helpers import OAUTH_BASE
 
 AGENT_URL = f"{API_BASE}/agents/agent_1"
-DEPLOY = ["agents", "deploy", "agent_1", "version_9"]
-WARNING_CODES = ["agent_version_changes_shared_skill", "agent_version_leaves_skill_unrestored"]
-SHARED_SKILL_WARNING = {
-    "error": {
-        "code": "confirmation_required",
-        "message": "Review this action before continuing.",
-        "details": {
-            "review": {
-                "action": "deploy",
-                "issues": [
-                    {
-                        "code": "agent_version_changes_shared_skill",
-                        "item_id": "skill_crm",
-                        "details": {"skill_name": "CRM", "agent_names": ["Nova"], "hidden_agent_count": 2},
-                    },
-                    {
-                        "code": "agent_version_restores_skill",
-                        "item_id": "skill_notes",
-                        "details": {"skill_name": "Notes", "agent_names": [], "hidden_agent_count": 0},
-                    },
-                    {
-                        "code": "agent_version_leaves_skill_unrestored",
-                        "item_id": "skill_policy",
-                        "details": {"skill_id": "skill_policy", "name": "Policy", "reason": "synced_from_github"},
-                    },
-                ],
-                "required_acknowledgements": WARNING_CODES,
-            }
+MOVE = ["agents", "move", "agent_1", "--personal"]
+WARNING_CODES = ["agent_move_subagent_access"]
+
+
+def _refuse(action: str, issues: list[dict[str, Any]]) -> dict[str, Any]:
+    codes = [issue["code"] for issue in issues]
+    review = {"action": action, "issues": issues, "required_acknowledgements": codes}
+    message = "Review this action before continuing."
+    return {"error": {"code": "confirmation_required", "message": message, "details": {"review": review}}}
+
+
+MOVE_WARNING = _refuse(
+    "move",
+    [
+        {
+            "code": "agent_move_subagent_access",
+            "item_id": "agent_1",
+            "details": {"agent_name": "Bot", "parent_names": ["Nova"], "hidden_parent_count": 2},
         },
-    }
-}
-DEPLOYED = {
-    "agent": {"id": "agent_1", "name": "Bot", "version": 9},
-    "restored_skill_ids": ["skill_crm", "skill_notes"],
-    "unrestored_skills": [{"skill_id": "skill_policy", "name": "Policy", "reason": "synced_from_github"}],
-}
+    ],
+)
+ARCHIVE_WARNING = _refuse(
+    "archive",
+    [
+        {
+            "code": "agent_archive_impact",
+            "item_id": "agent_1",
+            "details": {
+                "agent_name": "Bot",
+                "enabled_trigger_count": 1,
+                "integration_count": 0,
+                "parent_agent_count": 0,
+                "has_shared_access": False,
+            },
+        }
+    ],
+)
+MOVED = {"agent": {"id": "agent_1", "name": "Bot"}, "deleted_trigger_count": 3}
 
 
 def _text(output: str) -> str:
     return " ".join(output.split())
 
 
-@pytest.fixture
-def deploy_route(respx_mock: respx.MockRouter) -> respx.Route:
+def test_server_warnings_are_shown_then_confirmed_with_their_codes(
+    cli_runner: CliRunner, respx_mock: respx.MockRouter
+) -> None:
     save_credentials(Credentials(api_key="key"))
+    route = respx_mock.post(f"{AGENT_URL}/move").mock(
+        side_effect=[httpx.Response(409, json=MOVE_WARNING), httpx.Response(200, json=MOVED)]
+    )
 
-    def answer(request: httpx.Request) -> httpx.Response:
-        if "Gumloop-Confirmed-Warnings" not in request.headers:
-            return httpx.Response(409, json=SHARED_SKILL_WARNING)
-        return httpx.Response(200, json=DEPLOYED)
-
-    return respx_mock.post(f"{AGENT_URL}/versions/version_9/deploy").mock(side_effect=answer)
-
-
-def test_server_warning_is_shown_then_confirmed_with_its_code(cli_runner: CliRunner, deploy_route: respx.Route) -> None:
-    result = cli_runner.invoke(app, [*DEPLOY, "--yes", "--json"])
+    result = cli_runner.invoke(app, [*MOVE, "--yes", "--json"])
 
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["agent"]["version"] == 9
-    assert "Skill CRM is also used by these agents" in _text(result.stderr)
-    assert "Nova, 2 more you cannot see" in _text(result.stderr)
-    assert "Skill Notes goes back to the text it had then." in _text(result.stderr)
-    assert "Skill Policy stays as it is now, because it is synced from GitHub." in _text(result.stderr)
-    assert [call.request.headers.get("Gumloop-Confirmed-Warnings") for call in deploy_route.calls] == [
+    assert json.loads(result.stdout)["deleted_trigger_count"] == 3
+    assert "These agents can call Bot today and can lose that: Nova, 2 more you cannot see." in _text(result.stderr)
+    assert [call.request.headers.get("Gumloop-Confirmed-Warnings") for call in route.calls] == [
         None,
         ",".join(WARNING_CODES),
     ]
-
-
-def test_going_back_says_which_skills_came_back_and_which_were_left(
-    cli_runner: CliRunner, deploy_route: respx.Route
-) -> None:
-    result = cli_runner.invoke(app, [*DEPLOY, "--yes"])
-
-    assert result.exit_code == 0, result.output
-    assert "Skills whose earlier text came back: skill_crm, skill_notes" in _text(result.output)
-    assert "Skill Policy was left as it is, because it is synced from GitHub." in _text(result.output)
 
 
 def test_answering_no_to_a_server_warning_changes_nothing(
     cli_runner: CliRunner, respx_mock: respx.MockRouter, answer_in_terminal: Callable[[bool | None], list]
 ) -> None:
     save_credentials(Credentials(api_key="key"))
-    route = respx_mock.post(f"{AGENT_URL}/archive").respond(409, json=SHARED_SKILL_WARNING)
+    route = respx_mock.post(f"{AGENT_URL}/archive").respond(409, json=ARCHIVE_WARNING)
     asked = answer_in_terminal(False)
 
     result = cli_runner.invoke(app, ["agents", "archive", "agent_1"])
@@ -112,14 +97,12 @@ def test_answering_no_to_a_server_warning_changes_nothing(
 @pytest.mark.parametrize(
     "command",
     [
-        DEPLOY,
-        ["agents", "move", "agent_1", "--personal"],
+        MOVE,
         ["agents", "set-access", "agent_1", "--share", "ada@example.com:editor"],
         ["agents", "reflections", "approve", "agent_1", "reflection_1"],
         ["agents", "channels", "set", "agent_1", "hosting"],
         ["agents", "triggers", "invite", "agent_1", "trigger_1", "ada@example.com"],
         ["agents", "delete-app-rule", "agent_1", "rule_1"],
-        ["skills", "deploy", "skill_1", "version_9"],
     ],
 )
 def test_changes_that_widen_reach_are_refused_without_a_yes(

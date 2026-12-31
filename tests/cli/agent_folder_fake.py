@@ -4,7 +4,6 @@ import io
 import json
 import re
 import zipfile
-from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from dataclasses import field
@@ -16,8 +15,6 @@ import httpx
 SECRET = "secret_account_9f3"
 FILES_BASE = "https://files.test"
 OWNED, SYNCED = "skill_owned", "skill_synced"
-OTHER_AGENT = "Support bot"
-SHARED_SKILL_WARNING = "agent_version_changes_shared_skill"
 VERSIONED_FIELDS = (
     "name",
     "description",
@@ -103,7 +100,6 @@ class Version:
     id: str
     number: int
     content: dict[str, Any]
-    skill_version_ids: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -142,24 +138,21 @@ class FakeGumloop:
         content = deepcopy({name: self.agent[name] for name in VERSIONED_FIELDS})
         if not self.versions or self.live.content != content:
             number = len(self.versions) + 1
-            live_skills = {skill_id: self.live_skill(skill_id).id for skill_id in content["skill_ids"]}
-            self.versions.append(Version(f"version_{number}", number, content, live_skills))
+            self.versions.append(Version(f"version_{number}", number, content))
 
     def count(self, method: str, pattern: str) -> int:
         return sum(called == method and re.search(pattern, path) is not None for called, path in self.calls)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
-        answer = self.answer(request.method, str(request.url), request.content, request.headers)
+        answer = self.answer(request.method, str(request.url), request.content)
         if isinstance(answer, Exception):
             raise answer
         status, body = answer
         return httpx.Response(status, content=body) if isinstance(body, bytes) else httpx.Response(status, json=body)
 
-    def answer(self, method: str, url: str, content: bytes, headers: Mapping[str, str]) -> tuple[int, Any] | Exception:
+    def answer(self, method: str, url: str, content: bytes) -> tuple[int, Any] | Exception:
         path = urlsplit(url).path.removeprefix("/api/v1")
         self.calls.append((method, path))
-        if match := re.fullmatch("/agents/agent_1/versions/([^/]+)/deploy", path):
-            return self._deploy(json.loads(content), match[1], headers.get("Gumloop-Confirmed-Warnings") or "")
         for expected, pattern, handler in self._routes():
             if expected == method and (match := re.fullmatch(pattern, path)):
                 body = json.loads(content) if content[:1] == b"{" else content
@@ -222,33 +215,6 @@ class FakeGumloop:
             return _error(409, "skill_version_conflict", current_version=live.number)
         self.edit_skill(skill_id, _unzip(body[body.index(b"PK\x03\x04") : body.rindex(b"\r\n--")]))
         return OK, {"skill": self._describe_skill(skill_id)}
-
-    def _deploy(self, body: dict[str, Any], version_id: str, confirmed: str) -> tuple[int, Any]:
-        if body.get("version") not in (None, self.live.number):
-            return _error(409, "agent_version_conflict")
-        version = next((version for version in self.versions if version.id == version_id), None)
-        if version is None:
-            return _error(404, "version_not_found", "Version not found.")
-        restored = {
-            skill_id: next(found for found in self.skill_versions[skill_id] if found.id == skill_version_id).content
-            for skill_id, skill_version_id in version.skill_version_ids.items()
-        }
-        changed = [skill_id for skill_id, files in restored.items() if files != self.live_skill(skill_id).content]
-        if changed and SHARED_SKILL_WARNING not in confirmed:
-            issues = [
-                {
-                    "code": SHARED_SKILL_WARNING,
-                    "item_id": skill_id,
-                    "details": {"skill_name": skill_id, "agent_names": [OTHER_AGENT], "hidden_agent_count": 0},
-                }
-                for skill_id in changed
-            ]
-            review = {"action": "deploy", "issues": issues, "required_acknowledgements": [SHARED_SKILL_WARNING]}
-            return _error(409, "confirmation_required", review=review)
-        for skill_id in changed:
-            self.edit_skill(skill_id, restored[skill_id])
-        self.edit_live(**version.content)
-        return OK, {"agent": self._describe_agent(), "disconnected_tools": [], "restored_skill_ids": changed}
 
     def _download(self, _: Any, skill_id: str) -> tuple[int, Any]:
         live = self.live_skill(skill_id)

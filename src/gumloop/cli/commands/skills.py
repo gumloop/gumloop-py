@@ -388,27 +388,4 @@ def get_skill_version(
     run_command(ctx, lambda client: client.skills.get_version(skill_id, version_id), json_output, _show_version)
 
 
-@skills_app.command("deploy", epilog="Example:\n  gumloop skills deploy skill_abc version_123")
-def deploy_skill_version(
-    ctx: typer.Context,
-    skill_id: SkillId,
-    version_id: Annotated[str, typer.Argument(help="Earlier version to go back to.")],
-    yes: Yes = False,
-    json_output: JsonOutput = False,
-) -> None:
-    """Go back to an earlier version of a skill."""
-    confirm_or_exit(
-        warning=f"This makes version {version_id} live for every agent that uses skill {skill_id}.",
-        question=f"Make version {version_id} live?",
-        yes=yes,
-        json_output=json_output,
-    )
-    run_command(
-        ctx,
-        lambda client: client.skills.deploy_version(skill_id, version_id),
-        json_output,
-        lambda _: print_line(f"Version {version_id} of skill {skill_id} is live."),
-    )
-
-
 add_archive_commands(skills_app, "skill", lambda client: client.skills)

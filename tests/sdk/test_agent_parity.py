@@ -89,19 +89,18 @@ def test_null_clears_and_left_out_changes_nothing(
 @pytest.mark.parametrize("asynchronous", [False, True])
 @respx.mock
 def test_confirmed_warnings_travel_in_the_header_only_when_given(asynchronous: bool) -> None:
-    route = respx.post(f"{AGENT_URL}/versions/version_9/deploy").respond(200, json=AGENT)
+    route = respx.post(f"{AGENT_URL}/move").respond(200, json=AGENT)
 
-    call_client(lambda c: c.agents.deploy_version("agent_1", "version_9"), asynchronous=asynchronous)
+    call_client(lambda c: c.agents.move("agent_1", "team_1"), asynchronous=asynchronous)
     call_client(
-        lambda c: c.agents.deploy_version("agent_1", "version_9", version=8, confirmed_warnings=["first", "second"]),
+        lambda c: c.agents.move("agent_1", "team_1", confirmed_warnings=["first", "second"]),
         asynchronous=asynchronous,
     )
 
     plain, confirmed = (call.request for call in route.calls)
     assert "Gumloop-Confirmed-Warnings" not in plain.headers
-    assert request_json(plain) == {}
     assert confirmed.headers["Gumloop-Confirmed-Warnings"] == "first,second"
-    assert request_json(confirmed) == {"version": 8}
+    assert request_json(plain) == request_json(confirmed) == {"destination_team_id": "team_1"}
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])

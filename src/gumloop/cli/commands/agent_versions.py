@@ -6,7 +6,6 @@ from typing import Literal
 import typer
 
 from gumloop import GumloopError
-from gumloop.agent_folder.live import READ_ONLY_REASONS
 from gumloop.cli.commands._confirmation import Yes
 from gumloop.cli.commands._confirmation import confirm_or_exit
 from gumloop.cli.commands._run import AgentId
@@ -17,63 +16,12 @@ from gumloop.cli.commands._table import print_line
 from gumloop.cli.errors import exit_with_error
 from gumloop.types import AgentMoveResponse
 from gumloop.types import AgentResponse
-from gumloop.types import AgentVersionDeployResponse
 
 agent_versions_app = typer.Typer()
-
-ExpectedVersion = Annotated[
-    int | None,
-    typer.Option("--version", help="The agent's version you last read. Refused if the agent changed since."),
-]
 
 
 def _workspace(team_id: str | None) -> str:
     return f"team {team_id}" if team_id else "your personal workspace"
-
-
-@agent_versions_app.command("deploy", epilog="Example:\n  gumloop agents deploy agent_abc version_123")
-def deploy(
-    ctx: typer.Context,
-    agent_id: AgentId,
-    version_id: Annotated[str, typer.Argument(help="Earlier version to go back to.")],
-    version: ExpectedVersion = None,
-    yes: Yes = False,
-    json_output: JsonOutput = False,
-) -> None:
-    """Go back to an earlier version, with the text its skills had then where the version recorded it."""
-    confirm_or_exit(
-        warning=(
-            f"This makes version {version_id} live for everyone who uses agent {agent_id}. Where the version"
-            " recorded the text of its skills, that text comes back too, for every agent that uses them."
-        ),
-        question=f"Make version {version_id} live?",
-        yes=yes,
-        json_output=json_output,
-    )
-
-    def show(response: AgentVersionDeployResponse) -> None:
-        print_line(f"Version {version_id} is live. The agent is now at version {response.agent.version}.")
-        if response.disconnected_tools:
-            print_line(
-                "  These tools came back without their account, because the agent can no longer use it: "
-                + ", ".join(response.disconnected_tools)
-            )
-        if response.restored_skill_ids:
-            print_line(f"  Skills whose earlier text came back: {', '.join(response.restored_skill_ids)}")
-        for skill in response.unrestored_skills:
-            reason = READ_ONLY_REASONS.get(skill.reason, skill.reason)
-            print_line(f"  Skill {skill.name or skill.skill_id} was left as it is, because {reason}.")
-
-    run_reviewed_command(
-        ctx,
-        lambda client, codes: client.agents.deploy_version(
-            agent_id, version_id, version=version, confirmed_warnings=codes
-        ),
-        question=f"Make version {version_id} live?",
-        yes=yes,
-        json_output=json_output,
-        show=show,
-    )
 
 
 @agent_versions_app.command("clone", epilog="Example:\n  gumloop agents clone agent_abc --destination-team-id team_1")

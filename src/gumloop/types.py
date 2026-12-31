@@ -1135,7 +1135,6 @@ class AgentVersionComposition(_Model):
     resources: list[dict[str, Any]] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
     skill_ids: list[str] | None = None
-    skill_version_ids: dict[str, str] = Field(default_factory=dict)
     knowledge_sources: list[AgentVersionKnowledgeSource] | None = None
 
 
@@ -1220,18 +1219,6 @@ class AgentVersionsResponse(_Model):
 class AgentMoveResponse(AgentResponse):
     deleted_trigger_count: int | None = None
     unshared_skill_ids: list[str] = Field(default_factory=list)
-
-
-class AgentVersionUnrestoredSkill(_Model):
-    skill_id: str
-    name: str | None = None
-    reason: str
-
-
-class AgentVersionDeployResponse(AgentResponse):
-    disconnected_tools: list[str] = Field(default_factory=list)
-    restored_skill_ids: list[str] = Field(default_factory=list)
-    unrestored_skills: list[AgentVersionUnrestoredSkill] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

@@ -144,11 +144,6 @@ class Skills:
             self._client.get(f"skills/{path_id(skill_id)}/versions/{path_id(version_id)}")
         )
 
-    def deploy_version(self, skill_id: str, version_id: str) -> SkillResponse:
-        return SkillResponse.model_validate(
-            self._client.post(f"skills/{path_id(skill_id)}/versions/{path_id(version_id)}/deploy", json={})
-        )
-
     def archive(self, skill_id: str, *, confirmed_warnings: str | Sequence[str] | None = None) -> ArchiveResponse:
         return ArchiveResponse.model_validate(
             self._client.post(
@@ -318,11 +313,6 @@ class AsyncSkills:
     async def get_version(self, skill_id: str, version_id: str) -> SkillVersionResponse:
         return SkillVersionResponse.model_validate(
             await self._client.get(f"skills/{path_id(skill_id)}/versions/{path_id(version_id)}")
-        )
-
-    async def deploy_version(self, skill_id: str, version_id: str) -> SkillResponse:
-        return SkillResponse.model_validate(
-            await self._client.post(f"skills/{path_id(skill_id)}/versions/{path_id(version_id)}/deploy", json={})
         )
 
     async def archive(self, skill_id: str, *, confirmed_warnings: str | Sequence[str] | None = None) -> ArchiveResponse:
