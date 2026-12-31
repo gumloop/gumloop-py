@@ -198,7 +198,7 @@ def test_an_agent_saved_while_its_tests_start_is_not_scored(
 ) -> None:
     start = server._start_session
 
-    def start_after_someone_else_saved(*args: Any) -> tuple:
+    def start_after_someone_else_saved(*args: Any) -> tuple[int, Any] | Exception:
         server.edit_live(system_prompt="Theirs")
         return start(*args)
 
