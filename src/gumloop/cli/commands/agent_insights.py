@@ -203,13 +203,17 @@ def _show_activity(response: AgentActivityListResponse) -> None:
 
 
 @agent_insights_app.command(
-    "activity", epilog="Example:\n  gumloop agents activity agent_abc --server gmail --from 2026-12-01"
+    "activity", epilog="Example:\n  gumloop agents activity agent_abc --server gmail --status failed,blocked"
 )
 def activity(
     ctx: typer.Context,
     agent_id: AgentId,
     server_id: Annotated[str | None, typer.Option("--server", help="Only calls to this connector.")] = None,
     tool_name: Annotated[str | None, typer.Option("--tool", help="Only calls to this tool.")] = None,
+    status: Annotated[
+        list[str] | None,
+        typer.Option("--status", help="running, succeeded, failed or blocked. Comma-separated or repeated."),
+    ] = None,
     start: From = None,
     end: To = None,
     limit: Limit = None,
@@ -224,6 +228,7 @@ def activity(
             agent_id,
             server_id=server_id,
             tool_name=tool_name,
+            status=status,
             start_date=start,
             end_date=end_date,
             page_size=limit,

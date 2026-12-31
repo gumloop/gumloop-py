@@ -150,7 +150,7 @@ Generated from the CLI by `scripts/generate_cli_reference.py`. An argument in br
   Save the folder to the live agent. Refused if someone saved the agent or a skill since you pulled.
 - `gumloop agents performance <agent_id> [--from start] [--to end] [--by by]... [--interval interval] [--json]`
   Show tasks, people and credits over a period. Defaults to the last 30 days.
-- `gumloop agents activity <agent_id> [--server server_id] [--tool tool_name] [--from start] [--to end] [--limit limit] [--cursor cursor] [--json]`
+- `gumloop agents activity <agent_id> [--server server_id] [--tool tool_name] [--status status]... [--from start] [--to end] [--limit limit] [--cursor cursor] [--json]`
   List the tool calls an agent made, newest first.
 - `gumloop agents reflections list <agent_id> [--status status]... [--limit limit] [--cursor cursor] [--json]`
   List an agent's Reflections.

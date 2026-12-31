@@ -514,6 +514,7 @@ class Agents:
         *,
         server_id: str | None = None,
         tool_name: str | None = None,
+        status: str | Sequence[str] | None = None,
         start_date: str | date | None = None,
         end_date: str | date | None = None,
         page_size: int | None = None,
@@ -525,6 +526,7 @@ class Agents:
                 params={
                     "server_id": server_id,
                     "tool_name": tool_name,
+                    "status": comma_separated(status),
                     "start_date": iso_date(start_date),
                     "end_date": iso_date(end_date),
                     "page_size": page_size,
@@ -1416,6 +1418,7 @@ class AsyncAgents:
         *,
         server_id: str | None = None,
         tool_name: str | None = None,
+        status: str | Sequence[str] | None = None,
         start_date: str | date | None = None,
         end_date: str | date | None = None,
         page_size: int | None = None,
@@ -1427,6 +1430,7 @@ class AsyncAgents:
                 params={
                     "server_id": server_id,
                     "tool_name": tool_name,
+                    "status": comma_separated(status),
                     "start_date": iso_date(start_date),
                     "end_date": iso_date(end_date),
                     "page_size": page_size,
