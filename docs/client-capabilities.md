@@ -9,7 +9,26 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Capability | Python resource | CLI entry point |
 | --- | --- | --- |
 | Agent configuration, attachments, subagents, abilities, evaluations | `client.agents` | `gumloop agents` |
-| Read agent app restrictions | `client.agents.list_app_rules` | `gumloop agents app-rules` |
+| Agent versions: list and read them | `client.agents.list_versions`, `get_version` | `gumloop agents versions`, `export` |
+| Keep an agent in a folder: pull, compare, push, test | Built on the client methods | `gumloop agents pull`, `diff`, `test`, `push` |
+| Copy, file and archive agents | `client.agents.clone`, `update(folder_id=...)`, `archive`, `unarchive`, `bulk_archive`, `bulk_unarchive` | `gumloop agents clone`, `update --folder-id`, `archive`, `unarchive`, `bulk-archive`, `bulk-unarchive` |
+| Agent performance and tool activity | `client.agents.get_performance`, `list_activity` | `gumloop agents performance`, `activity` |
+| Who can use an agent | `client.agents.get_access`, `update_access` | `gumloop agents access`, `set-access` |
+| Agent credit source and monthly limit | `client.agents.get_credits`, `set_credit_limit`, `remove_credit_limit`, `set_credit_source` | `gumloop agents credits` |
+| Agent Reflections | `client.agents` reflection methods | `gumloop agents reflections` |
+| Agent app rules | `client.agents.list_app_rules`, `create_app_rule`, `update_app_rule`, `delete_app_rule` | `gumloop agents app-rules`, `create-app-rule`, `update-app-rule`, `delete-app-rule` |
+| Agent channels: email, hosted page, iMessage, Slack, Slack bot, Teams | `client.agents.list_channels`, `set_channel`, `remove_channel` with an `AgentChannelKind`, and the Slack and Teams channel methods | `gumloop agents channels list`, `set`, `remove` |
+| Shared triggers and their invites | `client.agents.list_shared_triggers`, `subscribe_to_trigger` and trigger invite methods | `gumloop agents triggers shared`, `subscribe`, `invites`, `invite`, `withdraw-invite`, `resend-invite` |
+| Run a trigger now, share it, see its copies | `client.agents.run_trigger`, `get_trigger_sharing`, `share_trigger`, `unshare_trigger`, `list_trigger_copies` | `gumloop agents triggers run`, `sharing`, `share`, `unshare`, `copies` |
+| Agent setup: connections, environment variables, registry, scheduled reports, service accounts, who sees sessions, ownership, personal settings | `client.agents` setup methods | `gumloop agents connections`, `env`, `registry`, `reports`, `service-account`, `session-visibility`, `claim-ownership`, `user-settings` |
+| Create and install an agent's own Slack bots | `client.agents` Slack bot methods | `gumloop agents slack-bots` |
+| What an agent has learned | `client.agents.query_wiki`, `delete_wiki_fact` | `gumloop agents wiki` |
+| The values an agent's settings can take | `client.agents.get_setting_options` | `gumloop agents setting-options` |
+| Reflection and session counts | `client.agents.get_reflection_stats`, `client.sessions.get_histogram`, `get_stats` | `gumloop agents reflections stats`, `gumloop sessions histogram`, `stats` |
+| Skill versions and archive | `client.skills` version and archive methods | `gumloop skills versions`, `version`, `archive`, `unarchive` |
+| Skill details, files and use | `client.skills` detail methods | `gumloop skills get`, `file`, `used-by` |
+| Session archive and paged messages | `client.sessions` archive methods, `client.sessions.list_messages` | `gumloop sessions archive`, `unarchive`, `messages` |
+| Session subagents, artifacts, evaluation, tags and delete | `client.sessions.list_subagents`, `list_artifacts`, `get_evaluation`, `update_evaluation_tags`, `delete` | `gumloop sessions subagents`, `artifacts`, `evaluation`, `tag`, `delete` |
 | Agent conversations and resumable event streams | `client.sessions` | `gumloop sessions` |
 | Session-file inputs | `client.sessions.upload_file` and message attachments | `gumloop sessions upload`, `send --file` |
 | Pending tool approvals and human input | `client.sessions.resolve_approvals` | `gumloop sessions approvals` |
@@ -25,7 +44,7 @@ The feature parity audit adds client adapters over existing APIs and selected ba
 | Linking this computer for agents' browser traffic | `client.custom_proxies` (list, register, set default and delete) | `gumloop browser proxy` |
 | Connected Brain source inspection, sync history, issues, indexed children, and sync requests | `client.brain` | `gumloop brain sources` |
 | Integration trigger catalog, account selection/configuration, and run history | `client.agents` trigger methods | `gumloop agents triggers` |
-| Team and organization membership discovery | `client.teams.list`, `client.organizations.list` | `gumloop teams list`, `gumloop organizations list` |
+| Team, organization and folder discovery | `client.teams.list`, `client.organizations.list`, `client.folders.list` | `gumloop teams list`, `gumloop organizations list`, `gumloop folders list` |
 | WebRTC voice sessions | `client.voice.start`, `client.voice.retrieve`, `client.voice.end` | Python SDK only |
 | Database queries, bulk inserts, file uploads and file links | `client.databases.query`, `client.databases.insert`, `client.databases.upload_file`, `client.databases.files` | Python SDK only |
 | An artifact's saved queries and file links, from that artifact's scripts | `client.saved_queries.query`, `client.saved_queries.write`, `client.saved_queries.files` | Python SDK only |
@@ -49,6 +68,10 @@ Connector discovery lists available tools and account selectors. Creating or rec
 `sessions.create()` and `sessions.send()` return the immediate session response. The agent may continue running after that response. Use `sessions.stream()` or CLI `--stream` to follow events. CLI `--stream --json` emits NDJSON; save the last `stream_cursor` and pass it to `sessions resume` after a disconnect. Resume follows the existing session without resubmitting the user message, provided its stream is still resumable. A saved cursor does not guarantee resume: a completed stream or a session the backend no longer considers resumable returns `finish_reason: "not_resumable"`. Retrieve the session to inspect its current state; do not resend the message automatically.
 
 A pending approval or human-input request is a separate operation from sending text. Read its current request ID and response schema, then call `resolve_approvals`. The server rejects stale requests and callers without the required authority. Browser handoffs use their authenticated UI links rather than generic approval resolution.
+
+The SDK gives every new session an ID before it sends the request, so a request that is sent twice never starts a second session. To try again after a lost reply, pass your own `session_id`: the server answers `session_already_exists` if the first try worked, and `sessions.retrieve(session_id)` reads it. The CLI prints the ID to use when a reply is lost.
+
+Some changes need a second yes. The server answers 409 `confirmation_required` and lists what else would change in `error.details["review"]`. Send the same call again with `confirmed_warnings=error.details["review"]["required_acknowledgements"]`. The CLI shows the warning, asks, and sends it back.
 
 Commands that accept `--args-file`, `--args-json`, or `--args -` use the SDK request shape. Choose one JSON source. Explicit flags override corresponding JSON fields. Nested settings and lists follow their endpoint's replacement or merge rules; inspect the current resource before updating them. An agent update's `version` is an optimistic-concurrency check, not a historical version to restore.
 

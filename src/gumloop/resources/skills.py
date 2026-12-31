@@ -3,18 +3,28 @@ from __future__ import annotations
 from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
+from urllib.parse import quote
 
 from gumloop._http import AsyncHttpClient
 from gumloop._http import HttpClient
 from gumloop._http import UploadFile
 from gumloop._http import multipart_files
 from gumloop.resources._item_access import item_access_body
+from gumloop.resources._wire import confirmation_headers
+from gumloop.resources._wire import id_list
+from gumloop.resources._wire import path_id
+from gumloop.types import ArchiveResponse
+from gumloop.types import BulkArchiveResponse
 from gumloop.types import ItemAccessChangeResponse
 from gumloop.types import ItemAccessResponse
 from gumloop.types import SkillDeleteResponse
+from gumloop.types import SkillDetailResponse
 from gumloop.types import SkillDownloadResponse
 from gumloop.types import SkillListResponse
 from gumloop.types import SkillResponse
+from gumloop.types import SkillUsedByResponse
+from gumloop.types import SkillVersionListResponse
+from gumloop.types import SkillVersionResponse
 
 SkillFile = UploadFile
 
@@ -80,8 +90,12 @@ class Skills:
         self,
         skill_id: str,
         files: Mapping[str, bytes | str] | list[SkillFile],
+        *,
+        version: int | None = None,
     ) -> SkillResponse:
-        return SkillResponse.model_validate(self._client.patch(f"skills/{skill_id}", files=multipart_files(files)))
+        return SkillResponse.model_validate(
+            self._client.patch(f"skills/{skill_id}", data={"version": version}, files=multipart_files(files))
+        )
 
     def download(self, skill_id: str, *, version_id: str | None = None, **kwargs: Any) -> SkillDownloadResponse:
         return SkillDownloadResponse.model_validate(
@@ -108,6 +122,74 @@ class Skills:
                 json=item_access_body(share=share, remove=remove, link=link),
             )
         )
+
+    def list_versions(
+        self,
+        skill_id: str,
+        *,
+        page_size: int | None = None,
+        cursor: str | None = None,
+    ) -> SkillVersionListResponse:
+        return SkillVersionListResponse.model_validate(
+            self._client.get(
+                f"skills/{path_id(skill_id)}/versions",
+                params={"page_size": page_size, "cursor": cursor},
+            )
+        )
+
+    def get_version(self, skill_id: str, version_id: str) -> SkillVersionResponse:
+        return SkillVersionResponse.model_validate(
+            self._client.get(f"skills/{path_id(skill_id)}/versions/{path_id(version_id)}")
+        )
+
+    def archive(self, skill_id: str, *, confirmed_warnings: str | Sequence[str] | None = None) -> ArchiveResponse:
+        return ArchiveResponse.model_validate(
+            self._client.post(
+                f"skills/{path_id(skill_id)}/archive", extra_headers=confirmation_headers(confirmed_warnings)
+            )
+        )
+
+    def unarchive(self, skill_id: str, *, confirmed_warnings: str | Sequence[str] | None = None) -> ArchiveResponse:
+        return ArchiveResponse.model_validate(
+            self._client.post(
+                f"skills/{path_id(skill_id)}/unarchive", extra_headers=confirmation_headers(confirmed_warnings)
+            )
+        )
+
+    def bulk_archive(
+        self, item_ids: str | Sequence[str], *, confirmed_warnings: str | Sequence[str] | None = None
+    ) -> BulkArchiveResponse:
+        return BulkArchiveResponse.model_validate(
+            self._client.post(
+                "skills/bulk-archive",
+                json={"item_ids": id_list(item_ids)},
+                extra_headers=confirmation_headers(confirmed_warnings),
+            )
+        )
+
+    def bulk_unarchive(
+        self, item_ids: str | Sequence[str], *, confirmed_warnings: str | Sequence[str] | None = None
+    ) -> BulkArchiveResponse:
+        return BulkArchiveResponse.model_validate(
+            self._client.post(
+                "skills/bulk-unarchive",
+                json={"item_ids": id_list(item_ids)},
+                extra_headers=confirmation_headers(confirmed_warnings),
+            )
+        )
+
+    def retrieve(self, skill_id: str, *, version_id: str | None = None) -> SkillDetailResponse:
+        return SkillDetailResponse.model_validate(
+            self._client.get(f"skills/{path_id(skill_id)}", params={"version_id": version_id})
+        )
+
+    def get_file(self, skill_id: str, filename: str, *, version_id: str | None = None) -> bytes:
+        return self._client.get_bytes(
+            f"skills/{path_id(skill_id)}/files/{quote(filename)}", params={"version_id": version_id}
+        )
+
+    def get_used_by(self, skill_id: str) -> SkillUsedByResponse:
+        return SkillUsedByResponse.model_validate(self._client.get(f"skills/{path_id(skill_id)}/used-by"))
 
 
 class AsyncSkills:
@@ -163,8 +245,10 @@ class AsyncSkills:
         self,
         skill_id: str,
         files: Mapping[str, bytes | str] | list[SkillFile],
+        *,
+        version: int | None = None,
     ) -> SkillResponse:
-        data = await self._client.patch(f"skills/{skill_id}", files=multipart_files(files))
+        data = await self._client.patch(f"skills/{skill_id}", data={"version": version}, files=multipart_files(files))
         return SkillResponse.model_validate(data)
 
     async def download(self, skill_id: str, *, version_id: str | None = None, **kwargs: Any) -> SkillDownloadResponse:
@@ -191,3 +275,73 @@ class AsyncSkills:
             json=item_access_body(share=share, remove=remove, link=link),
         )
         return ItemAccessChangeResponse.model_validate(data)
+
+    async def list_versions(
+        self,
+        skill_id: str,
+        *,
+        page_size: int | None = None,
+        cursor: str | None = None,
+    ) -> SkillVersionListResponse:
+        return SkillVersionListResponse.model_validate(
+            await self._client.get(
+                f"skills/{path_id(skill_id)}/versions",
+                params={"page_size": page_size, "cursor": cursor},
+            )
+        )
+
+    async def get_version(self, skill_id: str, version_id: str) -> SkillVersionResponse:
+        return SkillVersionResponse.model_validate(
+            await self._client.get(f"skills/{path_id(skill_id)}/versions/{path_id(version_id)}")
+        )
+
+    async def archive(self, skill_id: str, *, confirmed_warnings: str | Sequence[str] | None = None) -> ArchiveResponse:
+        return ArchiveResponse.model_validate(
+            await self._client.post(
+                f"skills/{path_id(skill_id)}/archive", extra_headers=confirmation_headers(confirmed_warnings)
+            )
+        )
+
+    async def unarchive(
+        self, skill_id: str, *, confirmed_warnings: str | Sequence[str] | None = None
+    ) -> ArchiveResponse:
+        return ArchiveResponse.model_validate(
+            await self._client.post(
+                f"skills/{path_id(skill_id)}/unarchive", extra_headers=confirmation_headers(confirmed_warnings)
+            )
+        )
+
+    async def bulk_archive(
+        self, item_ids: str | Sequence[str], *, confirmed_warnings: str | Sequence[str] | None = None
+    ) -> BulkArchiveResponse:
+        return BulkArchiveResponse.model_validate(
+            await self._client.post(
+                "skills/bulk-archive",
+                json={"item_ids": id_list(item_ids)},
+                extra_headers=confirmation_headers(confirmed_warnings),
+            )
+        )
+
+    async def bulk_unarchive(
+        self, item_ids: str | Sequence[str], *, confirmed_warnings: str | Sequence[str] | None = None
+    ) -> BulkArchiveResponse:
+        return BulkArchiveResponse.model_validate(
+            await self._client.post(
+                "skills/bulk-unarchive",
+                json={"item_ids": id_list(item_ids)},
+                extra_headers=confirmation_headers(confirmed_warnings),
+            )
+        )
+
+    async def retrieve(self, skill_id: str, *, version_id: str | None = None) -> SkillDetailResponse:
+        return SkillDetailResponse.model_validate(
+            await self._client.get(f"skills/{path_id(skill_id)}", params={"version_id": version_id})
+        )
+
+    async def get_file(self, skill_id: str, filename: str, *, version_id: str | None = None) -> bytes:
+        return await self._client.get_bytes(
+            f"skills/{path_id(skill_id)}/files/{quote(filename)}", params={"version_id": version_id}
+        )
+
+    async def get_used_by(self, skill_id: str) -> SkillUsedByResponse:
+        return SkillUsedByResponse.model_validate(await self._client.get(f"skills/{path_id(skill_id)}/used-by"))

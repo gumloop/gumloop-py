@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Annotated
 
 import typer
 from rich.markup import escape as escape_markup
 
 from gumloop import GumloopError
+from gumloop.cli.commands._text_input import resolve_system_prompt
 from gumloop.cli.commands._text_input import resolve_text_input
 from gumloop.cli.console import console
 from gumloop.cli.console import print_json
@@ -101,16 +101,10 @@ def route_model(
     cli: CliContext = ctx.obj
 
     try:
-        if system_prompt is not None and system_prompt_file is not None:
-            raise GumloopError("Pass at most one of --system-prompt or --system-prompt-file.")
         message = resolve_text_input(input_text, input_stdin, text_option="INPUT")
         if message is None or not message.strip():
             raise GumloopError("Provide the task as INPUT or via --input-stdin -.")
-        if system_prompt_file is not None:
-            try:
-                system_prompt = Path(system_prompt_file).expanduser().read_text(encoding="utf-8")
-            except OSError as error:
-                raise GumloopError(f"Could not read {system_prompt_file}: {error.strerror or error}") from error
+        system_prompt = resolve_system_prompt(system_prompt, system_prompt_file)
         agent = {
             key: value
             for key, value in (

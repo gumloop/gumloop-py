@@ -25,6 +25,7 @@ from gumloop.resources import AsyncCustomProxies
 from gumloop.resources import AsyncDatabases
 from gumloop.resources import AsyncDecisions
 from gumloop.resources import AsyncEvaluations
+from gumloop.resources import AsyncFolders
 from gumloop.resources import AsyncMCP
 from gumloop.resources import AsyncModels
 from gumloop.resources import AsyncOrganizations
@@ -41,6 +42,7 @@ from gumloop.resources import CustomProxies
 from gumloop.resources import Databases
 from gumloop.resources import Decisions
 from gumloop.resources import Evaluations
+from gumloop.resources import Folders
 from gumloop.resources import Models
 from gumloop.resources import Organizations
 from gumloop.resources import SavedQueries
@@ -122,6 +124,7 @@ class Gumloop:
         self.organizations = Organizations(self._http)
         self.evaluations = Evaluations(self._http)
         self.skills = Skills(self._http)
+        self.folders = Folders(self._http)
         self.sync = Sync(self._http)
         self.artifacts = Artifacts(self._http)
         self.brain = Brain(self._http)
@@ -194,6 +197,7 @@ class AsyncGumloop:
         self.organizations = AsyncOrganizations(self._http)
         self.evaluations = AsyncEvaluations(self._http)
         self.skills = AsyncSkills(self._http)
+        self.folders = AsyncFolders(self._http)
         self.artifacts = AsyncArtifacts(self._http)
         self.brain = AsyncBrain(self._http)
         self.browser_profiles = AsyncBrowserProfiles(self._http)

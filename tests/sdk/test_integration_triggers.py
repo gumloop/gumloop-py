@@ -31,6 +31,8 @@ PAYLOAD = {
     "pass_raw_data": None,
     "status": None,
     "max_failures": None,
+    "model_name": None,
+    "reasoning_effort": None,
     "webhook_url": None,
     "created_at": None,
     "last_run_at": None,

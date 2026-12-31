@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from enum import Enum
 from typing import Any
+from typing import ClassVar
 from typing import Literal
 
 from pydantic import AliasChoices
@@ -22,6 +23,8 @@ class _Model(BaseModel):
 
     model_config = ConfigDict(extra="allow", populate_by_name=True, defer_build=True)
 
+    _CLEARED_BY_NONE: ClassVar[frozenset[str]] = frozenset()
+
     @classmethod
     def build(cls, request: Any = None, /, **kwargs: Any) -> dict[str, Any]:
         """Merge a (model | dict | None) request with caller kwargs and return
@@ -29,7 +32,7 @@ class _Model(BaseModel):
         keep their backend-side defaults instead of being overwritten by the
         SDK's local default values."""
         base = request.model_dump(exclude_unset=True) if isinstance(request, cls) else dict(request or {})
-        base.update({k: v for k, v in kwargs.items() if v is not None})
+        base.update({k: v for k, v in kwargs.items() if v is not None or k in cls._CLEARED_BY_NONE})
         return cls.model_validate(base).model_dump(exclude_unset=True)
 
 
@@ -44,6 +47,36 @@ class CreatorPayload(_Model):
     last_name: str | None = None
     email: str | None = None
     profile_picture: str | None = None
+
+
+class _CursorPage(_Model):
+    page_size: int | None = None
+    next_cursor: str | None = None
+    has_more: bool = False
+
+
+class ArchiveResponse(_Model):
+    archived_at: str | None = None
+    changed: bool = False
+    follow_up_codes: list[str] = Field(default_factory=list)
+
+
+class BulkArchiveError(_Model):
+    code: str
+    message: str | None = None
+
+
+class BulkArchiveItem(_Model):
+    id: str
+    outcome: str
+    data: ArchiveResponse | None = None
+    error: BulkArchiveError | None = None
+
+
+class BulkArchiveResponse(_Model):
+    outcome: str
+    summary: dict[str, int] = Field(default_factory=dict)
+    items: list[BulkArchiveItem] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -119,10 +152,23 @@ class AgentArtifactSetting(_Model):
 
 class AgentVoiceSetting(_Model):
     enabled: bool | None = None
+    model: str | None = None
     voice: str | None = None
+    speaking_style: str | None = None
+    speech_eagerness: str | None = None
+
+
+class AgentAvatar(_Model):
+    shape: str
+    color: str
+    variant: str
+    face: str
+    icon: str | None = None
 
 
 class AgentSlackSetting(_Model):
+    channel_response_trigger: str | None = None
+    reply_to_other_agents: bool | None = None
     thread_response_trigger: str | None = None
     attribution_stamp_enabled: bool | None = None
     show_detailed_steps: bool | None = None
@@ -136,6 +182,10 @@ class AgentTeamsSetting(_Model):
     thread_response_trigger: str | None = None
     attribution_stamp_enabled: bool | None = None
     show_detailed_steps: bool | None = None
+
+
+class AgentSandboxSetting(_Model):
+    size: str | None = None
 
 
 class AgentCompactionSetting(_Model):
@@ -176,17 +226,34 @@ class AgentSelfImprovementSetting(_Model):
     timezone: str | None = None
 
 
+class AgentGuardrailSetting(_Model):
+    guardrail_id: str | None = None
+    version: str | None = None
+
+
+class AgentMemorySetting(_Model):
+    platform: str | None = None
+    memory_id: str | None = None
+    region: str | None = None
+    namespace_path: str | None = None
+
+
 class AgentMetadata(_Model):
     """Agent settings. On update the backend merges objects and replaces arrays and
     scalars, so send only the sections you want to change."""
 
     icon_url: str | None = None
+    avatar: AgentAvatar | None = None
+    hide_smart_suggestions: bool | None = None
     suggested_prompts: list[AgentSuggestedPrompt] | None = None
     max_steps: int | float | None = None
     model_settings: dict[str, Any] | None = None
     compaction: AgentCompactionSetting | None = None
+    sandbox: AgentSandboxSetting | None = None
     fallback: AgentFallbackSetting | None = None
     image_generation: AgentImageGenerationSetting | None = None
+    guardrail: AgentGuardrailSetting | None = None
+    memory: AgentMemorySetting | None = None
     skills: AgentCreationSetting | None = None
     triggers: AgentCreationSetting | None = None
     app_rules: AgentCreationSetting | None = None
@@ -234,6 +301,9 @@ class AgentAbilities(_Model):
     ask_question: AbilityToggle | None = None
     tool_discovery: ToolDiscoveryAbility | None = Field(default=None, deprecated=TOOL_DISCOVERY_DEPRECATION)
     manage_evaluations: AbilityToggle | None = None
+    chat_widgets: AbilityToggle | None = None
+    rules_creation: AbilityToggle | None = None
+    user_databases: AbilityToggle | None = None
     browser: BrowserAbility | None = None
 
 
@@ -364,6 +434,8 @@ class AgentTriggerCreateRequest(_Model):
     pass_raw_data: bool | None = None
     enabled: bool | None = None
     max_failures: int | None = None
+    model_name: str | None = None
+    reasoning_effort: str | None = None
     integration: IntegrationTriggerConfig | None = None
 
     @model_validator(mode="after")
@@ -382,6 +454,8 @@ class AgentTriggerUpdateRequest(_Model):
     schedule fields only to ``schedule`` triggers. Replacing an active integration configuration
     requires an explicit ``enabled`` choice; the server checks its current activation state."""
 
+    _CLEARED_BY_NONE = frozenset({"model_name", "reasoning_effort"})
+
     prompt: str | None = None
     name: str | None = None
     cron_expression: str | None = None
@@ -390,6 +464,9 @@ class AgentTriggerUpdateRequest(_Model):
     pass_raw_data: bool | None = None
     enabled: bool | None = None
     max_failures: int | None = None
+    model_name: str | None = None
+    reasoning_effort: str | None = None
+    account: str | None = None
     integration: IntegrationTriggerConfig | None = None
 
 
@@ -406,6 +483,8 @@ class AgentTrigger(_Model):
     enabled: bool = False
     status: str | None = None
     max_failures: int | None = None
+    model_name: str | None = None
+    reasoning_effort: str | None = None
     webhook_url: str | None = None
     created_at: str | None = None
     last_run_at: str | None = None
@@ -443,12 +522,21 @@ class AgentTriggerRunsResponse(_Model):
     next_cursor: str | None = None
 
 
+class TriggerPollDay(_Model):
+    date: str
+    checks: int
+    poll_credits: float
+    poll_mcp_credits: float
+
+
 class AgentTriggerStatsResponse(_Model):
     run_count: int
     last_run_ts: str | None = None
     run_credits: float
     poll_credits: float
+    poll_mcp_credits: float | None = None
     total_credits: float
+    poll_days: list[TriggerPollDay] | None = None
 
 
 class AgentTriggerResponse(_Model):
@@ -473,6 +561,46 @@ class AgentTriggerDeleteResponse(_Model):
     deleted: bool = False
 
 
+class SharedAgentTrigger(AgentTrigger):
+    is_shared: bool = False
+    my_trigger_id: str | None = None
+    accounts_needed: list[str] = Field(default_factory=list)
+    parameters_needed: list[str] = Field(default_factory=list)
+    timezone_needed: bool = False
+
+
+class SharedAgentTriggerListResponse(_CursorPage):
+    data: list[SharedAgentTrigger] = Field(default_factory=list)
+
+
+class SharedAgentTriggerSubscribeRequest(_Model):
+    credentials_to_use: dict[str, TriggerCredentialSelector] = Field(default_factory=dict)
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    timezone: str | None = None
+
+
+class AgentTriggerInvite(_Model):
+    id: str
+    email: str | None = None
+    status: str
+    created_at: str | None = None
+
+
+class AgentTriggerInviteListResponse(_CursorPage):
+    data: list[AgentTriggerInvite] = Field(default_factory=list)
+
+
+class AgentTriggerInviteResult(_Model):
+    email: str
+    outcome: str
+    invite_id: str | None = None
+    granted_agent_access: bool = False
+
+
+class AgentTriggerInvitesResponse(_Model):
+    results: list[AgentTriggerInviteResult] = Field(default_factory=list)
+
+
 class AgentAppRule(_Model):
     id: str
     name: str | None = None
@@ -486,6 +614,405 @@ class AgentAppRule(_Model):
 class AgentAppRulesResponse(_Model):
     agent_id: str
     app_rules: list[AgentAppRule] = Field(default_factory=list)
+
+
+class AgentAppRuleConfig(_Model):
+    check_type: str | None = None
+    action: str | None = None
+    server_id: str | None = None
+    tool_names: list[str] | None = None
+    conditions: str | None = None
+    condition_kind: str | None = None
+    action_config: dict[str, Any] | None = None
+
+
+class AgentAppRuleCreateRequest(_Model):
+    name: str
+    description: str | None = None
+    status: str | None = None
+    server_id: str | None = None
+    config: AgentAppRuleConfig | None = None
+    priority: int | None = None
+
+
+class AgentAppRuleUpdateRequest(_Model):
+    _CLEARED_BY_NONE = frozenset({"description", "server_id"})
+
+    id: str | None = None
+    name: str | None = None
+    description: str | None = None
+    status: str | None = None
+    server_id: str | None = None
+    config: AgentAppRuleConfig | None = None
+    priority: int | None = None
+
+
+class AgentAppRuleResponse(_Model):
+    agent_id: str
+    app_rule: AgentAppRule
+
+
+class AgentAppRuleDeleteResponse(_Model):
+    agent_id: str
+    rule_id: str
+    deleted: bool = False
+
+
+class PerformanceTotals(_Model):
+    tasks: int
+    people: int
+    credits: float
+    credits_per_task: float
+
+
+class PerformancePoint(_Model):
+    date: str
+    tasks: int
+    credits: float
+
+
+class PerformanceRow(_Model):
+    id: str | None = None
+    name: str | None = None
+    tasks: int | None = None
+    uses: int | None = None
+    failed: int | None = None
+    credits: float | None = None
+    polling_credits: float | None = None
+    needs_reconnect: bool | None = None
+
+
+class PerformanceChangeCost(_Model):
+    tasks: int
+    credits: float
+
+
+class PerformanceChangeItem(_Model):
+    kind: str
+    action: str | None = None
+    id: str | None = None
+    name: str | None = None
+
+
+class PerformanceChange(_Model):
+    changed_at: str
+    changed_by: str | None = None
+    items: list[PerformanceChangeItem] = Field(default_factory=list)
+    before: PerformanceChangeCost | None = None
+    after: PerformanceChangeCost | None = None
+
+
+class AgentPerformance(_Model):
+    totals: PerformanceTotals
+    previous_totals: PerformanceTotals
+    chart: list[PerformancePoint] = Field(default_factory=list)
+    by: dict[str, list[PerformanceRow]] = Field(default_factory=dict)
+    changes: list[PerformanceChange] | None = None
+    hidden: list[str] = Field(default_factory=list)
+    available_from: str | None = None
+
+
+class AgentCredits(_Model):
+    source: str
+    monthly_credit_limit: int | None = None
+    used: int | None = None
+    resets_at: str | None = None
+
+
+class AgentCreditSource(_Model):
+    source: str
+
+
+class AgentReflectionSummary(_Model):
+    id: str
+    title: str | None = None
+    status: str
+    change_type: str | None = None
+    wasted_credits: float | None = None
+    created_at: str | None = None
+
+
+class AgentReflectionListResponse(_CursorPage):
+    data: list[AgentReflectionSummary] = Field(default_factory=list)
+
+
+class ReflectionChange(_Model):
+    target: str | None = None
+    before: str | dict[str, Any] | None = None
+    after: str | dict[str, Any] | None = None
+
+
+class ReflectionResult(_Model):
+    session_id: str | None = None
+    agent_version_id: str | None = None
+    problem_returned: bool | None = None
+
+
+class AgentReflection(AgentReflectionSummary):
+    rationale: str | None = None
+    expected_impact: str | None = None
+    change: ReflectionChange | None = None
+    session_count: int = 0
+    session_ids: list[str] = Field(default_factory=list)
+    result: ReflectionResult | None = None
+
+
+class AgentReflectionApproval(_Model):
+    outcome: str
+    reflection: AgentReflection
+    session_id: str | None = None
+
+
+class AgentActivity(_Model):
+    id: str
+    server_id: str
+    tool_name: str
+    status: str
+    message: str | None = None
+    session_id: str | None = None
+    duration_ms: int | None = None
+    created_at: str
+
+
+class AgentActivityListResponse(_CursorPage):
+    data: list[AgentActivity] = Field(default_factory=list)
+    available_from: str | None = None
+
+
+class AgentChannelKind(str, Enum):
+    EMAIL = "email"
+    HOSTING = "hosting"
+    IMESSAGE = "imessage"
+    SLACK = "slack"
+    SLACK_BOT = "slack_bot"
+    TEAMS = "teams"
+
+
+class AgentChannel(_Model):
+    type: AgentChannelKind | str
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _known_kind(cls, value: Any) -> Any:
+        try:
+            return AgentChannelKind(value)
+        except ValueError:
+            return value
+
+    id: str | None = None
+    name: str | None = None
+    address: str | None = None
+    enabled: bool
+
+
+class AgentChannelListResponse(_CursorPage):
+    data: list[AgentChannel] = Field(default_factory=list)
+
+
+class AgentSlackChannelOption(_Model):
+    id: str
+    name: str
+    is_private: bool = False
+
+
+class AgentSlackChannelOptionListResponse(_CursorPage):
+    data: list[AgentSlackChannelOption] = Field(default_factory=list)
+
+
+class AgentSlackBotMembership(_Model):
+    status: str
+    is_private: bool | None = None
+
+
+class AgentSlackBot(_Model):
+    id: str
+    name: str | None = None
+    workspace_id: str | None = None
+    workspace_name: str | None = None
+    is_default: bool = False
+    tasks: int = 0
+    last_used_at: str | None = None
+    connected_at: str | None = None
+
+
+class AgentSlackBotListResponse(_CursorPage):
+    data: list[AgentSlackBot] = Field(default_factory=list)
+
+
+class AgentSlackBotOption(_Model):
+    id: str
+    name: str | None = None
+    workspace_name: str | None = None
+    unavailable_reason: str | None = None
+    connected_agent_id: str | None = None
+    connected_agent_name: str | None = None
+
+
+class AgentSlackBotOptionListResponse(_CursorPage):
+    data: list[AgentSlackBotOption] = Field(default_factory=list)
+
+
+class AgentSlackBotAccount(_Model):
+    id: str
+    workspace_id: str
+    workspace_name: str
+    can_create_bots: bool = False
+
+
+class AgentSlackBotAccountListResponse(_CursorPage):
+    data: list[AgentSlackBotAccount] = Field(default_factory=list)
+
+
+class AgentSlackBotCreateRequest(_Model):
+    id: str | None = None
+    name: str
+    handle: str
+    description: str | None = None
+    scopes: list[str] | None = None
+    account_id: str
+    team_id: str | None = None
+
+
+class AgentSlackBotInstall(_Model):
+    id: str
+    status: str
+    install_url: str | None = None
+
+
+class AgentConnection(_Model):
+    server_id: str
+    type: str
+    name: str | None = None
+    status: str
+    message: str | None = None
+    account: str | None = None
+    scope: str | None = None
+    gumloop_auth_url: str | None = None
+
+
+class AgentConnectionsResponse(_Model):
+    agent_id: str
+    connections: list[AgentConnection] = Field(default_factory=list)
+
+
+class AgentEnvironmentVariable(_Model):
+    name: str
+    secret_id: str
+    secret_name: str | None = None
+    type: str | None = None
+
+
+class AgentEnvironmentVariablesResponse(_Model):
+    agent_id: str
+    scope: str
+    environment_variables: list[AgentEnvironmentVariable] = Field(default_factory=list)
+
+
+class AgentRegistryListing(_Model):
+    platform: str
+    status: str
+    status_reason: str | None = None
+    registry_ref: str | None = None
+    record_ref: str | None = None
+    published_version_id: str | None = None
+    published_by_user_id: str | None = None
+    has_unpublished_changes: bool = False
+    updated_at: str | None = None
+    synced_at: str | None = None
+
+
+class AgentRegistryResponse(_Model):
+    agent_id: str
+    listing: AgentRegistryListing | None = None
+
+
+class AgentScheduledReportDestination(_Model):
+    destination_type: str
+    destination_id: str
+
+
+class AgentScheduledReportMember(_Model):
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+
+
+class AgentScheduledReport(_Model):
+    report_type: str
+    enabled: bool = False
+    cadence: str | None = None
+    destinations: list[AgentScheduledReportDestination] = Field(default_factory=list)
+    members: dict[str, AgentScheduledReportMember] = Field(default_factory=dict)
+
+
+class AgentScheduledReportUpdateRequest(_Model):
+    cadence: str
+    enabled: bool
+    destinations: list[AgentScheduledReportDestination]
+
+
+class AgentScheduledReportTestResponse(_Model):
+    queued: bool
+    channels: list[str] = Field(default_factory=list)
+
+
+class AgentServiceAccountExecutionResponse(_Model):
+    agent_id: str
+    slack: bool
+    teams: bool
+
+
+class AgentSessionVisibilityResponse(_Model):
+    agent_id: str
+    session_visibility: str
+    is_set_by_organization: bool = False
+
+
+class AgentOwnershipClaimResponse(_Model):
+    agent_id: str
+    owner_user_id: str
+    changed: bool = False
+
+
+class AgentUserSetting(_Model):
+    id: str
+    value: str | None = None
+    options: list[str] = Field(default_factory=list)
+    needs_trigger_choice: bool = False
+
+
+class AgentUserSettingsResponse(_Model):
+    agent_id: str
+    settings: list[AgentUserSetting] = Field(default_factory=list)
+
+
+class AgentTriggerRunResponse(_Model):
+    agent_id: str
+    trigger_id: str
+    session_id: str
+
+
+class AgentTriggerSharing(_Model):
+    trigger_id: str
+    is_shared: bool
+
+
+class AgentTriggerCopy(_Model):
+    id: str
+    enabled: bool
+    status: str | None = None
+    created_at: str | None = None
+    creator: CreatorPayload | None = None
+
+
+class AgentTriggerCopyListResponse(_CursorPage):
+    data: list[AgentTriggerCopy] = Field(default_factory=list)
+
+
+class AgentWikiFactDeleteResponse(_Model):
+    agent_id: str
+    fact_id: str
+    deleted: bool = False
 
 
 class AgentCreateRequest(_Model):
@@ -509,6 +1036,8 @@ class AgentUpdateRequest(_Model):
     """``version`` is optional optimistic concurrency: send the ``version`` you read and
     the update is refused with ``agent_version_conflict`` if the agent changed since."""
 
+    _CLEARED_BY_NONE = frozenset({"folder_id"})
+
     name: str | None = None
     model_name: str | None = None
     description: str | None = None
@@ -518,6 +1047,11 @@ class AgentUpdateRequest(_Model):
     metadata: AgentMetadata | None = None
     is_active: bool | None = None
     team_id: str | None = None
+    folder_id: str | None = None
+    attach_skill_ids: list[str] | None = None
+    detach_skill_ids: list[str] | None = None
+    attach_knowledge_sources: list[AgentKnowledgeSourceAttachment] | None = None
+    detach_knowledge_source_ids: list[str] | None = None
     version: int | None = None
 
 
@@ -738,6 +1272,16 @@ class TeamsResponse(_Model):
     teams: list[Team] = Field(default_factory=list)
 
 
+class Folder(_Model):
+    id: str
+    name: str
+    parent_folder_id: str | None = None
+
+
+class FoldersResponse(_Model):
+    folders: list[Folder] = Field(default_factory=list)
+
+
 class BrowserProfileSite(_Model):
     domain: str
     cookie_count: int = 0
@@ -888,10 +1432,15 @@ class SessionCreateRequest(_Model):
     input: str | list[Any] | None = None
     message: str | list[Any] | None = None
     session_id: str | None = None
+    agent_version_id: str | None = None
+    trace_session_id: str | None = None
     name: str | None = None
     metadata: dict[str, Any] | None = None
     stream: bool = False
     incognito: bool = False
+    model_name: str | None = None
+    reasoning_effort: str | None = None
+    fallback_models: list[str] | None = None
 
 
 class SessionAttachment(_Model):
@@ -985,12 +1534,33 @@ class MessagePayload(_Model):
         ]
 
 
+class SessionToolCredits(_Model):
+    name: str
+    server_id: str | None = None
+    credits: float
+
+
+class SessionCreditBreakdown(_Model):
+    session_id: str | None = None
+    agent_id: str | None = None
+    name: str | None = None
+    credits: float
+    by_kind: dict[str, float] = Field(default_factory=dict)
+    tools: list[SessionToolCredits] = Field(default_factory=list)
+    waived_credits: float = 0
+    subagents: list[SessionCreditBreakdown] = Field(default_factory=list)
+
+
 class SessionUsage(_Model):
     credit_cost: float | None = None
     tool_credit_cost: float | None = None
     flow_credit_cost: float | None = None
+    compute_credit_cost: float | None = None
+    platform_credit_cost: float | None = None
+    voice_credit_cost: float | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
+    breakdown: SessionCreditBreakdown | None = None
 
 
 class SessionProvenance(_Model):
@@ -1024,6 +1594,7 @@ class Session(_Model):
     parent_session_id: str | None = None
     state: str | None = None
     messages: list[MessagePayload] = Field(default_factory=list)
+    messages_next_cursor: str | None = None
     created_at: str | None = None
     agent_name: str | None = None
     agent_team_id: str | None = None
@@ -1038,6 +1609,9 @@ class Session(_Model):
     response_files: list[dict[str, Any]] = Field(default_factory=list)
     incognito: bool = False
     pending_approvals: list[PendingApproval] | None = None
+    agent_version_id: str | None = None
+    models_used: list[str] | None = None
+    model_refusal: str | None = None
 
 
 class SessionMessageReceipt(_Model):
@@ -1067,6 +1641,10 @@ class SessionListResponse(_Model):
     next_cursor: str | None = None
 
 
+class SessionMessageListResponse(_CursorPage):
+    data: list[MessagePayload] = Field(default_factory=list)
+
+
 class QueuedMessage(_Model):
     id: str
     input: str | None = None
@@ -1078,6 +1656,32 @@ class QueuedMessage(_Model):
 
 class SessionQueueResponse(_Model):
     queue: list[QueuedMessage]
+
+
+class SessionDeleteResponse(_Model):
+    session_id: str
+    deleted: bool = False
+
+
+class SessionSubagent(_Model):
+    session_id: str
+    agent_id: str | None = None
+    agent_name: str | None = None
+    name: str | None = None
+    state: str | None = None
+    error_message: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    stopped_at: str | None = None
+
+
+class SessionSubagentListResponse(_CursorPage):
+    data: list[SessionSubagent] = Field(default_factory=list)
+
+
+class SessionEvaluationTagsResponse(_Model):
+    session_id: str
+    applied_tags: list[str] = Field(default_factory=list)
 
 
 class SessionQueuedMessageResponse(SessionQueueResponse):
@@ -1133,6 +1737,8 @@ class Skill(_Model):
     major_version: int | None = None
     is_deployed: bool | None = None
     version_created_at: str | None = None
+    can_edit: bool | None = None
+    read_only_reason: str | None = None
     creator: CreatorPayload | None = None
 
 
@@ -1144,6 +1750,62 @@ class SkillListResponse(_Model):
 
 class SkillResponse(_Model):
     skill: Skill
+
+
+class SkillDetail(Skill):
+    files: list[str] = Field(default_factory=list)
+
+
+class SkillDetailResponse(_Model):
+    skill: SkillDetail
+
+
+class SkillUserUsage(_Model):
+    id: str
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+    uses: int
+
+
+class SkillAgentUsage(_Model):
+    id: str
+    name: str | None = None
+    uses: int
+
+
+class SkillUsedByResponse(_Model):
+    skill_id: str
+    people: list[SkillUserUsage] = Field(default_factory=list)
+    agents: list[SkillAgentUsage] = Field(default_factory=list)
+
+
+class SkillVersionSummary(_Model):
+    id: str
+    skill_id: str
+    major_version: int
+    is_deployed: bool | None = None
+    created_at: str | None = None
+    creator: CreatorPayload | None = None
+
+
+class SkillVersionListResponse(_CursorPage):
+    data: list[SkillVersionSummary] = Field(default_factory=list)
+
+
+class SkillVersionFileChange(_Model):
+    filename: str
+    status: str
+
+
+class SkillVersionChanges(_Model):
+    base_version_id: str
+    files: list[SkillVersionFileChange] = Field(default_factory=list)
+
+
+class SkillVersionResponse(_Model):
+    version: SkillVersionSummary
+    changes: SkillVersionChanges | None = None
 
 
 class SkillDeleteResponse(_Model):
@@ -1439,6 +2101,10 @@ class Artifact(_Model):
 class ArtifactListResponse(_Model):
     artifacts: list[Artifact] = Field(default_factory=list)
     next_cursor: str | None = None
+
+
+class SessionArtifactListResponse(_CursorPage):
+    data: list[Artifact] = Field(default_factory=list)
 
 
 class ArtifactDownloadResponse(_Model):
@@ -1777,6 +2443,16 @@ class EvaluationResultResponse(_Model):
     evaluation: EvaluationResult | None = None
 
 
+class SessionOrganizationEvaluationResult(EvaluationResult):
+    name: str | None = None
+
+
+class SessionEvaluationResponse(_Model):
+    session_id: str
+    evaluation: EvaluationResult | None = None
+    organization_evaluations: list[SessionOrganizationEvaluationResult] = Field(default_factory=list)
+
+
 class EvaluationResultListResponse(_Model):
     evaluations: list[EvaluationResult] = Field(default_factory=list)
     next_cursor: str | None = None
@@ -2062,3 +2738,65 @@ class DatabaseFilesResponse(_Model):
     """The requested files the database lists; an ID it doesn't list is left out."""
 
     files: list[DatabaseFile] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Setting options and counts
+# ---------------------------------------------------------------------------
+
+
+class AgentSettingOptions(_Model):
+    voice: dict[str, Any] = Field(default_factory=dict)
+    image_models: dict[str, Any] = Field(default_factory=dict)
+    browser_proxy: dict[str, Any] = Field(default_factory=dict)
+    external_harness: dict[str, Any] = Field(default_factory=dict)
+    mid_turn_delivery: dict[str, Any] = Field(default_factory=dict)
+    thread_replies: dict[str, Any] = Field(default_factory=dict)
+    sandbox_sizes: dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentReflectionStats(_Model):
+    pending: int
+    applied: int
+    problem_returned: int
+    rejected: int
+    last_review_at: str | None = None
+    next_review_at: str | None = None
+
+
+class AgentSessionDayCount(_Model):
+    starts_at: str
+    total: int
+    by_type: dict[str, int] = Field(default_factory=dict)
+
+
+class AgentSessionHistogram(_Model):
+    starts_at: str
+    ends_at: str
+    days: list[AgentSessionDayCount] = Field(default_factory=list)
+
+
+class SessionStatsWindow(_Model):
+    days: int
+    start_date: str
+    end_date: str
+    timezone: str
+
+
+class SessionStatsDay(_Model):
+    date: str
+    completed: int
+
+
+class SessionStatsWeek(_Model):
+    start_date: str
+    completed: int
+
+
+class SessionStats(_Model):
+    window: SessionStatsWindow
+    completed: int
+    completed_per_week: float
+    recurring_triggers: int
+    daily: list[SessionStatsDay] = Field(default_factory=list)
+    weekly: list[SessionStatsWeek] = Field(default_factory=list)

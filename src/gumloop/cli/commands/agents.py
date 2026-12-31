@@ -10,9 +10,17 @@ from pydantic import ValidationError
 from rich.markup import escape as escape_markup
 
 from gumloop import GumloopError
+from gumloop.cli.commands._archive import add_archive_commands
 from gumloop.cli.commands._args_input import resolve_json_args
 from gumloop.cli.commands._confirmation import confirm_or_exit
+from gumloop.cli.commands._text_input import resolve_system_prompt
 from gumloop.cli.commands.agent_configuration import configuration_app
+from gumloop.cli.commands.agent_folder import agent_folder_app
+from gumloop.cli.commands.agent_insights import agent_insights_app
+from gumloop.cli.commands.agent_reach import agent_reach_app
+from gumloop.cli.commands.agent_setup import agent_setup_app
+from gumloop.cli.commands.agent_slack import slack_bots_app
+from gumloop.cli.commands.agent_versions import agent_versions_app
 from gumloop.cli.console import console
 from gumloop.cli.console import print_json
 from gumloop.cli.context import CliContext
@@ -21,6 +29,12 @@ from gumloop.types import AgentUpdateRequest
 
 agents_app = typer.Typer(help="Manage Gumloop agents.", no_args_is_help=True, rich_markup_mode="rich")
 agents_app.add_typer(configuration_app)
+agents_app.add_typer(agent_versions_app)
+agents_app.add_typer(agent_folder_app)
+agents_app.add_typer(agent_insights_app)
+agents_app.add_typer(agent_reach_app)
+agents_app.add_typer(agent_setup_app)
+agents_app.add_typer(slack_bots_app, name="slack-bots")
 
 
 @agents_app.command(
@@ -303,14 +317,7 @@ def create_agent(
     try:
         request = resolve_json_args(inline=args_json, file_path=args_file, stdin_marker=args)
         # Resolve --system-prompt vs --system-prompt-file (at most one).
-        if system_prompt is not None and system_prompt_file is not None:
-            raise GumloopError("Pass at most one of --system-prompt or --system-prompt-file.")
-        resolved_prompt = system_prompt
-        if system_prompt_file is not None:
-            try:
-                resolved_prompt = Path(system_prompt_file).expanduser().read_text(encoding="utf-8")
-            except OSError as error:
-                raise GumloopError(f"Could not read {system_prompt_file}: {error.strerror or error}") from error
+        resolved_prompt = resolve_system_prompt(system_prompt, system_prompt_file)
 
         # Resolve --tools-json vs --tools-file (at most one), parse as a top-level array.
         tools: list[dict[str, Any]] | None = None
@@ -426,6 +433,8 @@ def update_agent(
             ),
         ),
     ] = None,
+    folder_id: Annotated[str | None, typer.Option("--folder-id", help="Folder to file the agent in.")] = None,
+    no_folder: Annotated[bool, typer.Option("--no-folder", help="Move the agent out of its folder.")] = False,
     incognito: Annotated[
         bool | None,
         typer.Option(
@@ -458,14 +467,7 @@ def update_agent(
             raise GumloopError(
                 "Change incognito in a separate command, then read the current agent version before a versioned update."
             )
-        if system_prompt is not None and system_prompt_file is not None:
-            raise GumloopError("Pass at most one of --system-prompt or --system-prompt-file.")
-        resolved_prompt = system_prompt
-        if system_prompt_file is not None:
-            try:
-                resolved_prompt = Path(system_prompt_file).expanduser().read_text(encoding="utf-8")
-            except OSError as error:
-                raise GumloopError(f"Could not read {system_prompt_file}: {error.strerror or error}") from error
+        resolved_prompt = resolve_system_prompt(system_prompt, system_prompt_file)
 
         tools: list[dict[str, Any]] | None = None
         if tools_json is not None and tools_file is not None:
@@ -497,10 +499,13 @@ def update_agent(
             "tools": tools,
             "is_active": is_active,
         }
-        has_field_update = bool(request) or any(value is not None for value in fields.values())
+        if no_folder and folder_id is not None:
+            raise GumloopError("Pass at most one of --folder-id or --no-folder.")
+        folder = {"folder_id": folder_id} if no_folder or folder_id is not None else {}
+        has_field_update = bool(request or folder) or any(value is not None for value in fields.values())
         if incognito is None and not has_field_update:
             raise GumloopError("Pass at least one field to update, using flags or request JSON.")
-        update_kwargs = {**fields, "team_id": cli.effective_team_id}
+        update_kwargs = {**fields, **folder, "team_id": cli.effective_team_id}
         # Read is_active off the built wire body, so a JSON value the SDK coerces to false is caught too.
         if has_field_update and AgentUpdateRequest.build(request, **update_kwargs).get("is_active") is False:
             confirm_or_exit(
@@ -770,3 +775,6 @@ def run_evaluations(
         console.print(f"  {result.session_id}\t{result.status}\t{result.id or ''}", markup=False, highlight=False)
     for skipped in response.skipped:
         console.print(f"  {skipped.session_id}\tskipped: {skipped.reason}", markup=False, highlight=False)
+
+
+add_archive_commands(agents_app, "agent", lambda client: client.agents)

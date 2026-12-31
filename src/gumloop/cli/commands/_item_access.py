@@ -30,6 +30,16 @@ class ParsedItemAccess:
     def is_empty(self) -> bool:
         return self.share is None and self.remove is None and self.link is None
 
+    def describe(self) -> str:
+        shared = [f"give {_name_grantee(grant)} the {grant['role']} role" for grant in self.share or []]
+        removed = [f"remove {_name_grantee(grant)}" for grant in self.remove or []]
+        link = [f"set the link to {self.link['mode']}"] if self.link else []
+        return ", ".join([*shared, *removed, *link])
+
+
+def _name_grantee(grant: dict[str, str]) -> str:
+    return grant.get("email") or (f"team {grant['team_id']}" if "team_id" in grant else "the organization")
+
 
 def share_option() -> Any:
     return typer.Option("--share", help="Person to add or update, as email:role. Repeatable.")
@@ -163,6 +173,7 @@ def apply_item_access(
     json_output: bool,
     update: Callable[[Gumloop, ParsedItemAccess], ItemAccessChangeResponse],
     set_password: Callable[[Gumloop], ArtifactPasswordResponse] | None = None,
+    confirm: Callable[[ParsedItemAccess], None] | None = None,
 ) -> None:
     cli: CliContext = ctx.obj
     try:
@@ -177,6 +188,8 @@ def apply_item_access(
         )
         if parsed.is_empty and set_password is None:
             raise GumloopError("Pass at least one access change.")
+        if confirm is not None:
+            confirm(parsed)
 
         def apply(client: Gumloop) -> ItemAccessChangeResponse | ArtifactPasswordResponse:
             password_response: ArtifactPasswordResponse | None = None

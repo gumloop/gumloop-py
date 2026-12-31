@@ -7,6 +7,7 @@ import typer
 from rich.markup import escape as escape_markup
 
 from gumloop import GumloopError
+from gumloop.cli.commands._archive import add_archive_commands
 from gumloop.cli.commands._confirmation import Yes
 from gumloop.cli.commands._confirmation import confirm_or_exit
 from gumloop.cli.commands._downloads import download_response
@@ -20,13 +21,40 @@ from gumloop.cli.commands._item_access import remove_team_option
 from gumloop.cli.commands._item_access import share_option
 from gumloop.cli.commands._item_access import share_team_option
 from gumloop.cli.commands._item_access import show_item_access
+from gumloop.cli.commands._run import Cursor
+from gumloop.cli.commands._run import JsonOutput
+from gumloop.cli.commands._run import Limit
+from gumloop.cli.commands._run import run_command
+from gumloop.cli.commands._table import print_line
+from gumloop.cli.commands._table import print_next_cursor
+from gumloop.cli.commands._table import print_rows
+from gumloop.cli.commands.skill_details import SkillId
+from gumloop.cli.commands.skill_details import skill_details_app
 from gumloop.cli.console import console
 from gumloop.cli.console import print_json
 from gumloop.cli.context import CliContext
 from gumloop.cli.errors import exit_with_error
 from gumloop.resources.skills import SkillFile
+from gumloop.types import SkillVersionListResponse
+from gumloop.types import SkillVersionResponse
 
 skills_app = typer.Typer(help="Manage and share Gumloop skills.", no_args_is_help=True, rich_markup_mode="rich")
+skills_app.add_typer(skill_details_app)
+
+
+def read_skill_files(files: list[Path]) -> list[SkillFile]:
+    payload_files: list[SkillFile] = []
+    for path in files:
+        resolved = path.expanduser()
+        if not resolved.exists():
+            raise GumloopError(f"File not found: {path}")
+        if not resolved.is_file():
+            raise GumloopError(f"Not a regular file: {path}")
+        try:
+            payload_files.append((resolved.name, resolved.read_bytes()))
+        except OSError as error:
+            raise GumloopError(f"Could not read {path}: {error.strerror or error}") from error
+    return payload_files
 
 
 @skills_app.command(
@@ -117,17 +145,7 @@ def create_skill(
     """Upload one or more files as a new skill."""
     cli: CliContext = ctx.obj
     try:
-        payload_files: list[SkillFile] = []
-        for path in files:
-            resolved = path.expanduser()
-            if not resolved.exists():
-                raise GumloopError(f"File not found: {path}")
-            if not resolved.is_file():
-                raise GumloopError(f"Not a regular file: {path}")
-            try:
-                payload_files.append((resolved.name, resolved.read_bytes()))
-            except OSError as error:
-                raise GumloopError(f"Could not read {path}: {error.strerror or error}") from error
+        payload_files = read_skill_files(files)
 
         response = cli.call_with_refresh(
             lambda client: client.skills.create(
@@ -150,7 +168,10 @@ def create_skill(
 
 @skills_app.command(
     "update",
-    epilog="Example:\n  gumloop skills update skill_abc ./new-version.md",
+    epilog=(
+        "Examples:\n  gumloop skills update skill_abc ./new-version.md\n"
+        "  gumloop skills update skill_abc ./SKILL.md --version 3"
+    ),
 )
 def update_skill(
     ctx: typer.Context,
@@ -164,6 +185,10 @@ def update_skill(
             readable=True,
         ),
     ],
+    version: Annotated[
+        int | None,
+        typer.Option("--version", help="The skill's version you last read. Refused if the skill changed since."),
+    ] = None,
     json_output: Annotated[
         bool,
         typer.Option("--json", help="Print the raw SDK response as JSON."),
@@ -172,19 +197,11 @@ def update_skill(
     """Replace the files attached to an existing skill."""
     cli: CliContext = ctx.obj
     try:
-        payload_files: list[SkillFile] = []
-        for path in files:
-            resolved = path.expanduser()
-            if not resolved.exists():
-                raise GumloopError(f"File not found: {path}")
-            if not resolved.is_file():
-                raise GumloopError(f"Not a regular file: {path}")
-            try:
-                payload_files.append((resolved.name, resolved.read_bytes()))
-            except OSError as error:
-                raise GumloopError(f"Could not read {path}: {error.strerror or error}") from error
+        payload_files = read_skill_files(files)
 
-        response = cli.call_with_refresh(lambda client: client.skills.update(skill_id, files=payload_files))
+        response = cli.call_with_refresh(
+            lambda client: client.skills.update(skill_id, files=payload_files, version=version)
+        )
     except GumloopError as error:
         exit_with_error(error, json_output=json_output)
 
@@ -315,3 +332,60 @@ def set_skill_access(
             link=parsed.link,
         ),
     )
+
+
+def _show_versions(response: SkillVersionListResponse) -> None:
+    if not response.data:
+        print_line("No skill versions found.")
+    else:
+        print_rows(
+            ["ID", "VERSION", "DEPLOYED", "CREATED"],
+            [
+                [version.id, str(version.major_version), "yes" if version.is_deployed else "no", version.created_at]
+                for version in response.data
+            ],
+        )
+    print_next_cursor(response.next_cursor)
+
+
+def _show_version(response: SkillVersionResponse) -> None:
+    version = response.version
+    print_line(f"Version {version.id} of skill {version.skill_id}")
+    print_line(f"  deployed: {'yes' if version.is_deployed else 'no'}")
+    if version.created_at:
+        print_line(f"  created_at: {version.created_at}")
+    if response.changes:
+        print_line(f"  changes since {response.changes.base_version_id}:")
+        for file in response.changes.files:
+            print_line(f"    {file.status}\t{file.filename}")
+
+
+@skills_app.command("versions", epilog="Example:\n  gumloop skills versions skill_abc")
+def list_skill_versions(
+    ctx: typer.Context,
+    skill_id: SkillId,
+    limit: Limit = None,
+    cursor: Cursor = None,
+    json_output: JsonOutput = False,
+) -> None:
+    """List a skill's versions."""
+    run_command(
+        ctx,
+        lambda client: client.skills.list_versions(skill_id, page_size=limit, cursor=cursor),
+        json_output,
+        _show_versions,
+    )
+
+
+@skills_app.command("version", epilog="Example:\n  gumloop skills version skill_abc version_123")
+def get_skill_version(
+    ctx: typer.Context,
+    skill_id: SkillId,
+    version_id: Annotated[str, typer.Argument(help="Version id.")],
+    json_output: JsonOutput = False,
+) -> None:
+    """Show one version of a skill and which files changed."""
+    run_command(ctx, lambda client: client.skills.get_version(skill_id, version_id), json_output, _show_version)
+
+
+add_archive_commands(skills_app, "skill", lambda client: client.skills)

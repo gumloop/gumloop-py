@@ -16,6 +16,9 @@ uv run --frozen pyright
 echo "==> uv lock check"
 uv lock --check
 
+echo "==> bundled CLI guide"
+uv run --frozen python scripts/generate_cli_reference.py --check
+
 echo "==> pytest"
 uv run --frozen pytest
 

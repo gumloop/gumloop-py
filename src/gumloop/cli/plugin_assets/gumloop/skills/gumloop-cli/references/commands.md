@@ -1,6 +1,6 @@
 # Gumloop CLI command reference
 
-Condensed flag reference. `gumloop <command> --help` is always authoritative. Global flags on every command: `--team-id` (`GUMLOOP_TEAM_ID`), `--base-url` (`GUMLOOP_BASE_URL`), `--version`/`-V`, `--help`/`-h`.
+Notes on the common commands. [all-commands.md](all-commands.md) lists every one. `gumloop <command> --help` is always authoritative. Global flags on every command: `--team-id` (`GUMLOOP_TEAM_ID`), `--base-url` (`GUMLOOP_BASE_URL`), `--version`/`-V`, `--help`/`-h`.
 
 ## Authentication
 
@@ -32,9 +32,58 @@ gumloop agents export <agent_id> <version_id> [-o file.json]
 gumloop agents create --name NAME --model MODEL [--description d]
     [--system-prompt s | --system-prompt-file f]
     [--tools-json '[...]' | --tools-file f] [--incognito] [--json]
-gumloop agents update <agent_id> [same flags as create] [--is-active | --inactive] [--incognito | --no-incognito] [--yes]
+gumloop agents update <agent_id> [same flags as create] [--is-active | --inactive] [--incognito | --no-incognito]
+    [--folder-id id | --no-folder] [--yes]
 gumloop agents delete <agent_id> [--yes] [--json]
+gumloop agents clone <agent_id> [--destination-team-id id] [--json]
+gumloop agents archive|unarchive <agent_id> [--yes] [--json]
+gumloop agents bulk-archive|bulk-unarchive <agent_id>... [--yes] [--json]
+gumloop agents performance <agent_id> [--from date] [--to date] [--by triggers,models,...]
+    [--interval 15m|hour|day|week|month] [--json]
+gumloop agents activity <agent_id> [--server id] [--tool name] [--status failed,...] [--from date] [--to date] [--limit n] [--cursor c] [--json]
+gumloop agents access <agent_id> [--json]
+gumloop agents set-access <agent_id> [same flags as sessions set-access] [--yes] [--json]
+gumloop agents credits get|remove-limit <agent_id> [--json]
+gumloop agents credits set-limit <agent_id> <credits> [--json]
+gumloop agents credits set-source <agent_id> user|organization [--json]
+gumloop agents reflections list <agent_id> [--status pending,...] [--limit n] [--cursor c] [--json]
+gumloop agents reflections get|reject <agent_id> <reflection_id> [--json]
+gumloop agents reflections stats <agent_id> [--json]
+gumloop agents reflections approve <agent_id> <reflection_id> [--delegate] [--yes] [--json]
+gumloop agents app-rules <agent_id> [--json]
+gumloop agents create-app-rule <agent_id> --args-json '{...}' [--json]
+gumloop agents update-app-rule <agent_id> <rule_id> --args-json '{...}' [--json]
+gumloop agents delete-app-rule <agent_id> <rule_id> [--yes] [--json]
+gumloop agents channels list <agent_id> [--limit n] [--cursor c] [--json]
+gumloop agents channels set <agent_id> email|hosting|imessage|slack|slack_bot|teams [channel_id]
+    [--alias a] [--account-id id] [--account-team-id id] [--default | --not-default] [--yes] [--json]
+gumloop agents channels remove <agent_id> email|hosting|imessage|slack|slack_bot|teams [channel_id] [--yes] [--json]
+gumloop agents triggers shared <agent_id> [--limit n] [--cursor c] [--json]
+gumloop agents triggers subscribe <agent_id> <trigger_id> [--args-json '{...}'] [--json]
+gumloop agents triggers invites <agent_id> <trigger_id> [--limit n] [--cursor c] [--json]
+gumloop agents triggers invite <agent_id> <trigger_id> <email>... [--note text] [--yes] [--json]
+gumloop agents triggers withdraw-invite|resend-invite <agent_id> <trigger_id> <invite_id> [--json]
 ```
+
+`agents update` changes the live agent right away, as saving in the app does. To be refused when someone saved the agent since you read it, send the `version` from `agents get --json` in the request JSON.
+
+### An agent in a folder
+
+```bash
+gumloop agents pull [agent_id] [folder] [--merged | --force] [--json]
+gumloop agents diff [folder] [--json]
+gumloop agents test [folder] [--timeout seconds] [--fresh] [--yes] [--json]
+gumloop agents push [folder] [--yes] [--json]
+```
+
+- `pull` writes `prompt.md`, `agent.json`, `triggers.json`, `rules.json`, `tests.json` and `skills/<name>/`. Run it again in the folder to refresh it. If a file changed both here and live, nothing is written and the live copy goes to `.gumloop/live`: merge it into your file and pull with `--merged`, or drop your changes with `--force`.
+- Accounts, secrets and webhook addresses are never written to the folder. When a tool uses a chosen account, the `tools` list cannot be pushed from the folder; use `agents attach-mcp-server`.
+- `push` saves the folder to the live agent right away: changed skills first, then the prompt, settings and new knowledge sources in one save, then triggers and rules. It is refused if someone saved the agent or a changed skill since the pull, and then nothing of that part is written. If a skill or the agent fails, nothing after it is sent. It lists what is live, what is not and what got no reply, and exits 1. Nothing is undone: what is live stays live. Fix what was refused and push again to finish; what is already live is not sent twice. A trigger, rule or file missing from the folder is reported and stays live. New triggers, rules and skills are reported, not created. A skill you may not edit is reported and left out.
+- `test` runs `tests.json` on the live agent, in real sessions that use credits and can send real messages. There is nothing else to run on, so it is refused while the folder has changes that are not pushed, or is behind the live agent. To try a change before it is live, copy the agent with `agents clone` and work on the copy. If a reply is lost, run it again: it reads the session it started and never starts a second one. `--fresh` starts new ones. It exits 1 unless every run passes.
+
+`agents performance` splits with `--by`: `triggers`, `models`, `members`, `sources`, `slack_channels`, `use_cases`, `outcomes`, `connectors`, `skills`, `knowledge_sources`, `subagents`, `artifacts`, `changes`. Dates are UTC days and default to the last 30. Parts you may not see are listed under `hidden`.
+
+`agents triggers create|update` JSON also takes `model_name` and `reasoning_effort`; on update, `null` goes back to the agent's own. `{"account":"account_id"}` changes the account a trigger uses, alone or with `enabled`.
 
 `--model` accepts `auto` or a slug like `anthropic/claude-sonnet-4`. To learn the tool-config shape, run `gumloop agents get <id> --json` on an existing agent and copy its `tools` array.
 
@@ -65,9 +114,15 @@ The JSON object uses the SDK decision request shape: `model`, `state`, and `ques
 ## Sessions
 
 ```bash
-gumloop sessions create <agent_id> [--input text | --input-stdin -] [--session-id id] [--name name] [--incognito] [--json]
+gumloop sessions create <agent_id> [--input text | --input-stdin -] [--session-id id] [--name name] [--incognito]
+    [--version-id id] [--model m] [--effort e] [--fallback-model m]... [--stream] [--json]
 gumloop sessions list <agent_id> [--search text] [--state s] [--type t] [--sort order] [--limit n] [--json]
-gumloop sessions get <session_id> [--json]          # --json returns the full transcript
+gumloop sessions get <session_id> [--json]          # --json returns the full transcript; prints the credit split
+gumloop sessions messages <session_id> [--limit n] [--cursor c] [--json]   # pages a long session
+gumloop sessions histogram <agent_id> [--days n] [--timezone tz] [--json]   # sessions per day, by type
+gumloop sessions stats [--timezone tz] [--json]                            # completed in the last 28 days
+gumloop sessions archive|unarchive <session_id> [--yes] [--json]
+gumloop sessions bulk-archive|bulk-unarchive <session_id>... [--yes] [--json]
 gumloop sessions send <session_id> [--input text | --input-stdin -] [--json]
 gumloop sessions rename <session_id> <name>
 gumloop sessions cancel <session_id>
@@ -121,8 +176,12 @@ Sources: `notion`, `google_drive`, `slack`, `github`, `confluence`, `direct_file
 ```bash
 gumloop skills list [--search q] [--server id] [--limit n] [--cursor c] [--json]
 gumloop skills create <file>... [--json]
-gumloop skills update <skill_id> <file>... [--json]        # full replace of all files
+gumloop skills update <skill_id> <file>... [--version n] [--json]    # full replace of all files, live right away
 gumloop skills delete <skill_id> [--yes] [--json]          # refused with --json or without a terminal unless --yes
+gumloop skills versions <skill_id> [--limit n] [--cursor c] [--json]
+gumloop skills version <skill_id> <version_id> [--json]
+gumloop skills archive|unarchive <skill_id> [--yes] [--json]
+gumloop skills bulk-archive|bulk-unarchive <skill_id>... [--yes] [--json]
 gumloop skills download <skill_id> [-o path|-] [--version-id v] [--json]
 gumloop skills access <skill_id> [--json]
 gumloop skills set-access <skill_id>

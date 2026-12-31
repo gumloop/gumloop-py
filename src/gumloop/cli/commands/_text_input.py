@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from gumloop import GumloopError
 
@@ -18,3 +19,14 @@ def resolve_text_input(
     if stdin_marker is not None and stdin_marker != "-":
         raise GumloopError(f"{stdin_option} only accepts '-' (reads from stdin).")
     return sys.stdin.read() if stdin_marker == "-" else text
+
+
+def resolve_system_prompt(system_prompt: str | None, system_prompt_file: str | None) -> str | None:
+    if system_prompt is not None and system_prompt_file is not None:
+        raise GumloopError("Pass at most one of --system-prompt or --system-prompt-file.")
+    if system_prompt_file is None:
+        return system_prompt
+    try:
+        return Path(system_prompt_file).expanduser().read_text(encoding="utf-8")
+    except OSError as error:
+        raise GumloopError(f"Could not read {system_prompt_file}: {error.strerror or error}") from error
